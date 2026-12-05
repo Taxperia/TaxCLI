@@ -83,7 +83,7 @@
           <div class="popup-menu profile-menu" id="profileMenu" role="menu" aria-label="Kullanıcı menüsü">
             <div class="profile-menu-head">
               <span class="avatar" id="profileMenuAvatar">TA</span>
-              <span><strong id="profileMenuName">Yerel kullanıcı</strong><small id="profileMenuMeta">Yerel çalışma alanı · v0.1.4</small></span>
+              <span><strong id="profileMenuName">Yerel kullanıcı</strong><small id="profileMenuMeta">Yerel çalışma alanı</small></span>
             </div>
             <div class="profile-menu-group">
               <button role="menuitem" data-view-target="userSettings"><i class="fa-solid fa-gear"></i><span>Ayarlar</span><kbd>Ctrl ,</kbd></button>
@@ -93,11 +93,8 @@
             </div>
             <div class="profile-menu-group">
               <div class="profile-submenu-wrap">
-                <button role="menuitem" aria-haspopup="menu" aria-expanded="false" id="profileLanguageButton"><i class="fa-solid fa-language"></i><span>Dil</span><em>Türkçe</em><i class="fa-solid fa-chevron-right profile-chevron"></i></button>
-                <div class="profile-submenu" id="profileLanguageMenu" role="menu" aria-label="Dil">
-                  <button role="menuitemradio" aria-checked="true" class="selected" data-language="tr"><span>Türkçe</span><i class="fa-solid fa-check"></i></button>
-                  <button role="menuitemradio" aria-checked="false" disabled data-language="en"><span>English</span><small>Yakında</small></button>
-                </div>
+                <button role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="profileLanguageMenu" id="profileLanguageButton"><i class="fa-solid fa-language"></i><span id="profileLanguageLabel">Dil</span><em id="profileLanguageName" data-no-i18n>Türkçe</em><i class="fa-solid fa-chevron-right profile-chevron"></i></button>
+                <div class="profile-submenu" id="profileLanguageMenu" role="menu" aria-labelledby="profileLanguageLabel" data-no-i18n></div>
               </div>
               <button role="menuitem" data-profile-link="help"><i class="fa-regular fa-circle-question"></i><span>Yardım al</span><i class="fa-solid fa-arrow-up-right-from-square profile-external"></i></button>
               <button role="menuitem" data-profile-link="learn"><i class="fa-solid fa-book-open"></i><span>Daha fazla bilgi</span><i class="fa-solid fa-arrow-up-right-from-square profile-external"></i></button>
@@ -380,13 +377,13 @@
                 </span>
               </header>
               <div class="browser-bar">
-                <button id="browserBack" aria-label="Geri">
+                <button id="browserBack" aria-label="Geri" disabled>
                   <i class="fa-solid fa-chevron-left"></i>
                 </button>
-                <button id="browserForward" aria-label="İleri">
+                <button id="browserForward" aria-label="İleri" disabled>
                   <i class="fa-solid fa-chevron-right"></i>
                 </button>
-                <button id="browserReload" aria-label="Yenile">
+                <button id="browserReload" aria-label="Yenile" disabled>
                   <i class="fa-solid fa-rotate-right"></i>
                 </button>
                 <input id="browserUrl" value="https://www.google.com" />
@@ -394,7 +391,6 @@
               </div>
               <webview
                 id="agentBrowser"
-                src="about:blank"
                 partition="persist:agenthub-browser"
               ></webview>
             </aside>
@@ -648,6 +644,14 @@
                   </div>
                   <h3 class="s-section-title">Başlangıç</h3>
                   <div class="s-stack">
+                    <label class="s-row"
+                      ><span class="s-row-copy"
+                        ><strong>Uygulama dili</strong
+                        ><small
+                          >Arayüz bu dilde gösterilir. Sohbet mesajları çevrilmez.</small
+                        ></span
+                      ><select id="settingsLanguage" class="s-select" data-no-i18n></select
+                    ></label>
                     <label class="s-row"
                       ><span class="s-row-copy"
                         ><strong>İpuçları</strong
@@ -1710,6 +1714,16 @@
       </div>
     </div>
     <div class="toast" id="toast"></div>
+    <script src="locales/en.js"></script>
+    <script src="locales/de.js"></script>
+    <script src="locales/es.js"></script>
+    <script src="locales/fr.js"></script>
+    <script src="locales/it.js"></script>
+    <script src="locales/pt.js"></script>
+    <script src="locales/ru.js"></script>
+    <script src="locales/ja.js"></script>
+    <script src="locales/zh-Hans.js"></script>
+    <script src="i18n.js"></script>
     <script src="agent-profiles.js"></script>
     <script src="office-mode.js"></script>
     <script src="model-router.js"></script>

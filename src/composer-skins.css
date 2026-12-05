@@ -210,3 +210,6 @@ body.cs-hap #workspaceView #engineStrip .engine-chip.active:first-child { margin
 #sendButton { display:grid; place-items:center; }
 #sendButton .send-icon { width:17px; height:17px; }
 body.cs-hap #workspaceView .send-button { width:40px; height:40px; }
+
+/* Space between the "Sohbet kutusu" description and the style previews. */
+.s-note.composer-skin-note { margin:0 0 14px; }

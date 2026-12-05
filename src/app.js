@@ -123,6 +123,7 @@ const defaultSettings = {
   localHistory: true,
   homepage: "https://www.google.com",
   tips: true,
+  language: "tr",
   autoUpdateClis: true,
   silentUpdate: true,
   windowRestore: "default",
@@ -975,19 +976,22 @@ function isBrowserPaneOpen() {
   return Boolean(pane && !pane.hidden && layout?.classList.contains("split"));
 }
 
+let browserGuestReady = false;
+let queuedBrowserUrl = "";
+
 function getBrowserCurrentUrl() {
-  try {
-    const webview = $("#agentBrowser");
-    const live = webview?.getURL?.();
+  if (browserGuestReady) {
+    const live = $("#agentBrowser")?.getURL?.();
     if (live && live !== "about:blank") return live;
-  } catch { /* ignore */ }
+  }
   const bar = $("#browserUrl")?.value?.trim();
   if (bar && bar !== "about:blank") return bar;
   return "";
 }
 
 function navigateAgentBrowser(url, { force = true } = {}) {
-  if (!url) return false;
+  const webview = $("#agentBrowser");
+  if (!webview || !url) return false;
   let target = String(url).trim();
   if (!/^https?:\/\//i.test(target)) target = `https://${target}`;
   try {
@@ -996,14 +1000,19 @@ function navigateAgentBrowser(url, { force = true } = {}) {
     if (parsed.protocol !== "https:" && !localHttp) return false;
     target = parsed.href;
   } catch { return false; }
+  const current = getBrowserCurrentUrl();
+  if (!force && current && normalizeBrowserUrl(current) === normalizeBrowserUrl(target)) return true;
   $("#browserUrl").value = target;
-  try {
-    const webview = $("#agentBrowser");
-    const current = getBrowserCurrentUrl();
-    if (!force && current && normalizeBrowserUrl(current) === normalizeBrowserUrl(target)) return true;
-    if (webview?.loadURL) webview.loadURL(target);
-    else if (webview) webview.src = target;
-  } catch { /* ignore */ }
+  if (browserGuestReady) {
+    webview.loadURL(target).catch((error) => {
+      if (error.code !== "ERR_ABORTED") console.warn("Browser navigation failed:", error.code);
+    });
+  } else if (webview.hasAttribute("src")) {
+    // Electron attaches the first guest asynchronously. Keep the latest request until then.
+    queuedBrowserUrl = target;
+  } else {
+    webview.setAttribute("src", target);
+  }
   return true;
 }
 
@@ -1051,6 +1060,7 @@ function openBrowserPane(url, { navigate = "auto" } = {}) {
   const wasOpen = isBrowserPaneOpen();
   pane.hidden = false;
   layout.classList.add("split");
+  showView("workspace");
   hardensWebviewOnce();
 
   const target = url || null;
@@ -1074,7 +1084,6 @@ function openBrowserPane(url, { navigate = "auto" } = {}) {
 
   if (shouldNavigate && navUrl) navigateAgentBrowser(navUrl, { force: true });
   else if (current) $("#browserUrl").value = current;
-  showView("workspace");
   return true;
 }
 
@@ -1408,7 +1417,7 @@ function formatBrowserSnapshotForPrompt(snap) {
 
 function waitWebviewSettled(timeoutMs = 8000) {
   const webview = $("#agentBrowser");
-  if (!webview) return Promise.resolve();
+  if (!webview?.hasAttribute("src")) return Promise.resolve();
   return new Promise((resolve) => {
     let settled = false;
     const finish = () => {
@@ -1421,7 +1430,7 @@ function waitWebviewSettled(timeoutMs = 8000) {
     const onStop = () => finish();
     webview.addEventListener("did-stop-loading", onStop);
     const timer = setTimeout(finish, timeoutMs);
-    if (!webview.isLoading?.()) {
+    if (browserGuestReady && !webview.isLoading()) {
       setTimeout(finish, 350);
     }
   });
@@ -1846,10 +1855,9 @@ async function runBrowserControlledSession({
     toast("Tarayıcı modu başlatılmadı.", "error");
     return;
   }
-  openBrowserPane(null, { navigate: "auto" });
   const extracted = extractBrowserTarget(typedPrompt);
+  openBrowserPane(extracted, { navigate: extracted ? "force" : "auto" });
   if (extracted) {
-    openBrowserPane(extracted, { navigate: "force" });
     await waitWebviewSettled(10000);
     await sleep(600);
   }
@@ -6052,7 +6060,7 @@ function renderMcpMarketplace() {
   const ids = Object.keys(servers);
   const remoteUrl = (server) => (server?.args || []).find((arg) => /^https?:\/\//.test(String(arg))) || server?.url || "";
   const enabled = Boolean(userSettings.allowMcp);
-  $("#toolsOverview").innerHTML = `<div class="tools-stat"><span class="tools-stat-icon"><i class="fa-solid fa-terminal"></i></span><span><strong>${userSettings.allowShell === false ? "Kapalı" : "Açık"}</strong><small>Komut satırı</small></span></div><div class="tools-stat"><span class="tools-stat-icon"><i class="fa-solid fa-server"></i></span><span><strong>${ids.length}</strong><small>MCP sunucusu</small></span></div><div class="tools-stat"><span class="tools-stat-icon ${enabled ? "ok" : ""}"><i class="fa-solid ${enabled ? "fa-circle-check" : "fa-circle-pause"}"></i></span><span><strong>${enabled ? "Etkin" : "Devre dışı"}</strong><small>MCP kullanımı</small></span></div>`;
+  $("#toolsOverview").innerHTML = `<div class="tools-stat"><span class="tools-stat-icon"><i class="fa-solid fa-terminal"></i></span><span><strong>${userSettings.allowShell === false ? "Engelli" : "İzinli"}</strong><small>Komut satırı</small></span></div><div class="tools-stat"><span class="tools-stat-icon"><i class="fa-solid fa-server"></i></span><span><strong>${ids.length}</strong><small>MCP sunucusu</small></span></div><div class="tools-stat"><span class="tools-stat-icon ${enabled ? "ok" : ""}"><i class="fa-solid ${enabled ? "fa-circle-check" : "fa-circle-pause"}"></i></span><span><strong>${enabled ? "Etkin" : "Devre dışı"}</strong><small>MCP kullanımı</small></span></div>`;
   list.innerHTML = configError
     ? `<div class="s-card s-warning"><i class="fa-solid fa-triangle-exclamation"></i><span><strong>MCP yapılandırması okunamadı</strong><small>${escapeHtml(configError)} — Gelişmiş bölümünden JSON’u düzelt.</small></span></div>`
     : ids.length ? `<div class="s-stack">${ids.map((id) => {
@@ -6932,51 +6940,55 @@ async function toggleModelDropdown() {
   $("#modelSearch")?.closest(".model-search")?.toggleAttribute("hidden", routingScope === "all");
   if (routingScope === "all") {
     $("#modelList").innerHTML = `<div class="model-empty"><strong>Tüm AI'lar · Auto</strong><br>TaxCLI, izin verdiğiniz bağlı motor ve modeller arasından <b>${escapeHtml(modelRouter.byId[routingPolicy]?.name || "Dengeli")}</b> politikasına göre seçim yapacak.<br><br>Belirli bir model seçmek için yukarıdan önce bir motoru kilitleyin.</div>`;
-    dropdown.classList.add("open");
     return;
   }
+  const engineId = activeEngine;
+  const menuStillActive = () => dropdown.classList.contains("open") && activeEngine === engineId && routingScope !== "all";
   $("#modelList").innerHTML = '<div class="model-loading"><i class="fa-solid fa-spinner fa-spin"></i> Modeller yükleniyor…</div>';
-  if (["codex", "opencode", "nvidia"].includes(activeEngine)) delete availableModels[activeEngine];
-  expireModelList(activeEngine);
-  if (!availableModels[activeEngine]) {
+  if (["codex", "opencode", "nvidia"].includes(engineId)) delete availableModels[engineId];
+  expireModelList(engineId);
+  if (!availableModels[engineId]) {
     try {
-      if (["codex", "opencode", "nvidia", "cursor", "copilot", "claude", "gemini"].includes(activeEngine)) {
-        availableModels[activeEngine] = await window.agentHub.listModels(activeEngine);
-        availableModelsAt[activeEngine] = Date.now();
+      if (["codex", "opencode", "nvidia", "cursor", "copilot", "claude", "gemini"].includes(engineId)) {
+        const models = await window.agentHub.listModels(engineId);
+        availableModels[engineId] = models;
+        availableModelsAt[engineId] = Date.now();
         // invalidate stale wrong-shape caches (e.g. unfiltered chat models)
-        if (activeEngine === "copilot") {
-          localStorage.setItem("agenthub:copilot-model-cache-v4", JSON.stringify(availableModels[activeEngine]));
+        if (engineId === "copilot") {
+          localStorage.setItem("agenthub:copilot-model-cache-v4", JSON.stringify(models));
           localStorage.removeItem("agenthub:copilot-model-cache");
           localStorage.removeItem("agenthub:copilot-model-cache-v2");
           localStorage.removeItem("agenthub:copilot-model-cache-v3");
         } else {
-          localStorage.setItem(`agenthub:${activeEngine}-model-cache`, JSON.stringify(availableModels[activeEngine]));
+          localStorage.setItem(`agenthub:${engineId}-model-cache`, JSON.stringify(models));
         }
       } else {
-        availableModels[activeEngine] = modelPresets[activeEngine] || [];
+        availableModels[engineId] = modelPresets[engineId] || [];
       }
     } catch (error) {
-      if (["codex", "opencode", "nvidia"].includes(activeEngine)) {
+      if (!menuStillActive()) return;
+      if (["codex", "opencode", "nvidia"].includes(engineId)) {
         $("#modelList").innerHTML = `<div class="model-empty">${escapeHtml(error.message)}<br>Bağlantıyı kontrol edip model menüsünü yeniden açın.</div>`;
         return;
       }
       let cached = [];
       try {
         cached = JSON.parse(
-          localStorage.getItem(activeEngine === "copilot" ? "agenthub:copilot-model-cache-v4" : `agenthub:${activeEngine}-model-cache`)
-          || localStorage.getItem(`agenthub:${activeEngine}-model-cache`)
+          localStorage.getItem(engineId === "copilot" ? "agenthub:copilot-model-cache-v4" : `agenthub:${engineId}-model-cache`)
+          || localStorage.getItem(`agenthub:${engineId}-model-cache`)
           || "[]"
         );
       } catch { cached = []; }
-      if (!cached.length && modelPresets[activeEngine]?.length) cached = modelPresets[activeEngine];
+      if (!cached.length && modelPresets[engineId]?.length) cached = modelPresets[engineId];
       if (!cached.length) {
         $("#modelList").innerHTML = `<div class="model-empty">${escapeHtml(error.message)}</div>`;
         return;
       }
-      availableModels[activeEngine] = cached;
+      availableModels[engineId] = cached;
       toast("Canlı model listesi alınamadı; son başarılı liste gösteriliyor.", "error");
     }
   }
+  if (!menuStillActive()) return;
   renderModelList();
   $("#modelSearch").focus();
 }
@@ -7046,6 +7058,7 @@ function applyUserSettings() {
   setField("settingsLocalHistory", userSettings.localHistory, true);
   setField("settingsHomepage", userSettings.homepage);
   setField("settingsTips", userSettings.tips, true);
+  renderLanguageOptions();
   setField("settingsAutoUpdateClis", userSettings.autoUpdateClis !== false, true);
   setField("settingsSilentUpdate", userSettings.silentUpdate !== false, true);
   setField("settingsWindowRestore", userSettings.windowRestore);
@@ -7111,6 +7124,7 @@ function applyUserSettings() {
 
   applyTheme(userSettings.theme);
   document.body.classList.toggle("compact-sidebar", Boolean(userSettings.compactSidebar));
+  applyLanguage(userSettings.language);
   window.agentHub.setGlobalEngineAutoUpdate?.(userSettings.autoUpdateClis !== false).catch(() => {});
   window.agentHub.setSilentUpdate?.(userSettings.silentUpdate !== false).catch(() => {});
   applyComposerSkin();
@@ -7142,6 +7156,7 @@ function collectAndSaveSettings(showConfirmation = true) {
     localHistory: Boolean(val("settingsLocalHistory", true)),
     homepage: String(val("settingsHomepage", "https://www.google.com")).trim() || "https://www.google.com",
     tips: Boolean(val("settingsTips", true)),
+    language: String(val("settingsLanguage", userSettings.language || "tr")),
     autoUpdateClis: Boolean(val("settingsAutoUpdateClis", true)),
     silentUpdate: Boolean(val("settingsSilentUpdate", true)),
     windowRestore: String(val("settingsWindowRestore", "default")),
@@ -7840,7 +7855,7 @@ function renderComputerControl(status) {
   $("#computerEnabled").checked = Boolean(status.enabled);
   $("#computerRequireApproval").checked = status.requireApproval !== false;
   $("#computerStopped").hidden = !(status.enabled && status.stopped);
-  if (status.killShortcut) $("#computerShortcut").textContent = status.killShortcut.replace("Control", "Ctrl").replace("Escape", "Esc").replaceAll("+", "+");
+  if (status.killShortcut) $("#computerShortcut").textContent = status.killShortcut.replace("Control", "Ctrl").replace("Escape", "Esc");
   const granted = Object.entries(status.capabilities || {}).filter(([, on]) => on).map(([key]) => status.catalog?.[key]?.label || key);
   $("#computerStateText").textContent = !status.enabled
     ? "Kapalı. Açtığında Codex, Claude Code ve OpenCode koşularına yerleşik taxcli_computer aracı eklenir."
@@ -8345,6 +8360,45 @@ async function syncProfileMenu() {
   } catch { /* version is decorative */ }
 }
 
+// ── Interface language ──────────────────────────────────────────────────
+function applyLanguage(code) {
+  const i18n = window.TaxCliI18n;
+  if (!i18n) return;
+  const active = i18n.setLanguage(code || "tr");
+  const language = i18n.LANGUAGES.find((item) => item.code === active);
+  const label = $("#profileLanguageName");
+  if (label) {
+    label.textContent = language.name;
+    label.lang = active;
+  }
+  renderLanguageOptions();
+}
+
+function renderLanguageOptions() {
+  const i18n = window.TaxCliI18n;
+  if (!i18n) return;
+  const active = i18n.current();
+  const menu = $("#profileLanguageMenu");
+  if (menu) {
+    menu.innerHTML = i18n.LANGUAGES.map((item) => `<button role="menuitemradio" aria-checked="${item.code === active}" class="${item.code === active ? "selected" : ""}" data-language="${escapeHtml(item.code)}" lang="${escapeHtml(item.code)}"><span>${escapeHtml(item.name)}</span>${item.code === active ? '<i class="fa-solid fa-check"></i>' : ""}</button>`).join("");
+    menu.querySelectorAll("[data-language]").forEach((button) => button.addEventListener("click", () => {
+      setInterfaceLanguage(button.dataset.language);
+      setProfileLanguageMenu(false);
+    }));
+  }
+  const select = $("#settingsLanguage");
+  if (select && select.options.length !== i18n.LANGUAGES.length) {
+    select.innerHTML = i18n.LANGUAGES.map((item) => `<option value="${escapeHtml(item.code)}" lang="${escapeHtml(item.code)}">${escapeHtml(item.name)}</option>`).join("");
+  }
+  if (select) select.value = active;
+}
+
+function setInterfaceLanguage(code) {
+  userSettings.language = code;
+  localStorage.setItem("agenthub:user-settings", JSON.stringify(userSettings));
+  applyLanguage(code);
+}
+
 $("#profileLanguageButton")?.addEventListener("click", (event) => {
   event.stopPropagation();
   setProfileLanguageMenu(!$("#profileLanguageMenu").classList.contains("open"));
@@ -8568,6 +8622,18 @@ $("#browserUrl").addEventListener("keydown", (event) => { if (event.key === "Ent
 $("#browserBack").addEventListener("click", () => { if ($("#agentBrowser").canGoBack()) $("#agentBrowser").goBack(); });
 $("#browserForward").addEventListener("click", () => { if ($("#agentBrowser").canGoForward()) $("#agentBrowser").goForward(); });
 $("#browserReload").addEventListener("click", () => $("#agentBrowser").reload());
+function markBrowserGuestReady() {
+  if (browserGuestReady) return;
+  browserGuestReady = true;
+  for (const id of ["browserBack", "browserForward", "browserReload"]) $(`#${id}`).disabled = false;
+  if (queuedBrowserUrl) {
+    const url = queuedBrowserUrl;
+    queuedBrowserUrl = "";
+    navigateAgentBrowser(url);
+  }
+}
+$("#agentBrowser").addEventListener("dom-ready", markBrowserGuestReady);
+$("#agentBrowser").addEventListener("did-stop-loading", markBrowserGuestReady);
 $("#agentBrowser").addEventListener("did-navigate", (event) => { $("#browserUrl").value = event.url; });
 $("#agentBrowser").addEventListener("did-navigate-in-page", (event) => { $("#browserUrl").value = event.url; });
 $("#agentBrowser").addEventListener("will-navigate", async (event) => {
@@ -8636,10 +8702,11 @@ $$("[data-settings-section]").forEach((button) => button.addEventListener("click
   showSettingsSection(button.dataset.settingsSection);
 }));
 $("#settingsSearch").addEventListener("input", (event) => {
-  const query = event.target.value.trim().toLocaleLowerCase("tr-TR");
+  const language = document.documentElement.lang;
+  const query = event.target.value.trim().toLocaleLowerCase(language);
   $$("[data-settings-section]").forEach((button) => {
     const panel = document.querySelector(`[data-settings-panel~="${button.dataset.settingsSection}"]`);
-    const searchableText = `${button.textContent} ${panel?.textContent || ""}`.toLocaleLowerCase("tr-TR");
+    const searchableText = `${button.textContent} ${panel?.textContent || ""}`.toLocaleLowerCase(language);
     button.classList.toggle("search-hidden", Boolean(query && !searchableText.includes(query)));
   });
   // Hide category labels that have no visible buttons after them
@@ -8744,13 +8811,28 @@ document.addEventListener("keydown", (event) => {
   if (action === "toggleSubagents") toggleSubagentMode();
   if (action === "openSettings") showView("userSettings");
   if (action === "openNotifications") toggleNotificationDrawer();
-  if (action === "toggleSidebar") setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
+  if (action === "toggleSidebar") setSidebarCollapsed(!isSidebarCollapsed());
 });
 
 // Collapsible sidebar: when collapsed, hovering the left edge slides it in as an overlay.
+let sidebarExpandTimer = 0;
+// While the opening animation runs the body still carries sidebar-collapsed; it already counts as open.
+function isSidebarCollapsed() {
+  return document.body.classList.contains("sidebar-collapsed") && !document.body.classList.contains("sidebar-expanding");
+}
 function setSidebarCollapsed(collapsed) {
-  document.body.classList.toggle("sidebar-collapsed", collapsed);
-  document.body.classList.remove("sidebar-peek");
+  const body = document.body;
+  clearTimeout(sidebarExpandTimer);
+  body.classList.remove("sidebar-expanding");
+  if (!collapsed && body.classList.contains("sidebar-collapsed") && !window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) {
+    // Slide in as an overlay while the column widens, then drop back into the normal layout.
+    body.classList.remove("sidebar-peek");
+    body.classList.add("sidebar-expanding");
+    sidebarExpandTimer = setTimeout(() => body.classList.remove("sidebar-collapsed", "sidebar-expanding"), 230);
+  } else {
+    body.classList.toggle("sidebar-collapsed", collapsed);
+    body.classList.remove("sidebar-peek");
+  }
   localStorage.setItem("taxcli:sidebar-collapsed", collapsed ? "1" : "0");
   const label = collapsed ? "Kenar çubuğunu aç" : "Kenar çubuğunu kapat";
   $("#sidebarToggle")?.setAttribute("aria-label", label);
@@ -8763,12 +8845,15 @@ function setSidebarCollapsed(collapsed) {
     if ($(".sidebar .popup-menu.open")) return;
     document.body.classList.remove("sidebar-peek");
   }, 220); };
-  $("#sidebarToggle")?.addEventListener("click", () => setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed")));
+  $("#sidebarToggle")?.addEventListener("click", () => setSidebarCollapsed(!isSidebarCollapsed()));
   $("#sidebarExpand")?.addEventListener("click", () => setSidebarCollapsed(false));
   $("#sidebarHoverZone")?.addEventListener("mouseenter", openPeek);
   $(".sidebar")?.addEventListener("mouseenter", openPeek);
   $(".sidebar")?.addEventListener("mouseleave", closePeek);
+  // Restore the saved state without animating it on launch.
+  document.body.classList.add("sidebar-instant");
   setSidebarCollapsed(localStorage.getItem("taxcli:sidebar-collapsed") === "1");
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("sidebar-instant")));
 }
 
 window.agentHub.onMobilePrompt?.(async (payload) => {
@@ -9189,10 +9274,13 @@ function renderComposerSkinSettings() {
   const isPreset = colors.includes(glow.color);
   document.getElementById("glowSwatches").innerHTML = `<button type="button" class="glow-swatch default ${glow.color ? "" : "selected"}" data-glow-color="" title="Varsayılan" aria-label="Varsayılan ışık"></button>`
     + colors.map((color) => `<button type="button" class="glow-swatch ${glow.color === color ? "selected" : ""}" data-glow-color="${color}" data-brand="${color}" title="${color}" aria-label="Işık rengi ${color}"></button>`).join("")
-    + `<label class="glow-custom ${glow.color && !isPreset ? "selected" : ""}" title="Özel renk"><input type="color" id="glowCustomColor" value="${glow.color || "#3b82f6"}" aria-label="Özel ışık rengi"></label>`;
+    + '<label class="glow-custom" title="Özel renk"><input type="color" id="glowCustomColor" aria-label="Özel ışık rengi"></label>';
   document.querySelectorAll("#glowSwatches [data-brand]").forEach((swatch) => { swatch.style.background = swatch.dataset.brand; });
   document.querySelectorAll("#glowSwatches [data-glow-color]").forEach((button) => button.addEventListener("click", () => saveComposerSkinSettings({ glow: { color: button.dataset.glowColor } })));
-  document.getElementById("glowCustomColor").addEventListener("change", (event) => saveComposerSkinSettings({ glow: { color: event.target.value } }));
+  const customColor = document.getElementById("glowCustomColor");
+  customColor.value = glow.color || "#3b82f6";
+  customColor.parentElement.classList.toggle("selected", Boolean(glow.color && !isPreset));
+  customColor.addEventListener("change", (event) => saveComposerSkinSettings({ glow: { color: event.target.value } }));
   const animated = document.getElementById("glowAnimated");
   animated.checked = glow.animated;
   document.getElementById("glowAnimationRow").hidden = !glow.animated;
@@ -9338,6 +9426,8 @@ rotateTip();
 setInterval(() => { if (userSettings.tips) rotateTip(); }, 12000);
 setInterval(() => { accumulateSessionTime(); }, 60000);
 window.addEventListener("beforeunload", () => {
+  // Detach the guest before Chromium tears down its host widget on reload or quit.
+  $("#agentBrowser")?.remove();
   accumulateSessionTime();
   if ($("#projectPath").value) saveHistory($("#conversation"), $("#projectPath").value);
 });

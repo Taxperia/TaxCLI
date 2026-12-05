@@ -1776,7 +1776,7 @@ body.theme-light .popup-menu.profile-menu { box-shadow:0 22px 60px rgba(30,40,50
 .popup-menu.profile-menu button.danger,.popup-menu.profile-menu button.danger > i:first-child { color:var(--danger); }
 .popup-menu.profile-menu button.danger:hover { background:color-mix(in srgb,var(--danger) 10%,transparent); }
 .profile-submenu-wrap { position:relative; }
-.profile-submenu { position:absolute; left:calc(100% + 8px); top:-6px; z-index:2; display:none; width:190px; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); box-shadow:0 18px 44px rgba(0,0,0,.4); }
+.profile-submenu { position:absolute; left:calc(100% + 8px); bottom:-6px; z-index:2; display:none; width:190px; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--panel-2); box-shadow:0 18px 44px rgba(0,0,0,.4); }
 .profile-submenu::before { content:""; position:absolute; left:-10px; top:0; bottom:0; width:10px; }
 .profile-submenu.open { display:grid; gap:1px; }
 .popup-menu.profile-menu .profile-submenu button i { color:var(--accent); font-size:11px; }

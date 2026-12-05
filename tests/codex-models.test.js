@@ -58,6 +58,40 @@ test("Codex discovery failure stops the helper without inventing a fallback mode
   assert.equal(f.child.killed, true);
 });
 
+test("a pending Codex model list stays with Codex when the selected engine changes", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
+  const request = Promise.withResolvers();
+  const classList = new Set();
+  classList.contains = classList.has;
+  classList.remove = classList.delete;
+  const controls = {
+    "#modelDropdown": { classList },
+    "#modelList": {},
+    "#modelSearch": { closest: () => null }
+  };
+  const context = vm.createContext({
+    activeEngine: "codex", routingScope: "single", availableModels: {}, availableModelsAt: {},
+    $: (selector) => controls[selector],
+    closeRunTuningMenu() {}, expireModelList() {},
+    localStorage: new Map(),
+    window: { agentHub: { listModels: (engine) => {
+      assert.equal(engine, "codex");
+      return request.promise;
+    } } },
+    renderModelList: () => assert.fail("a stale response must not redraw another engine's menu")
+  });
+  context.localStorage.setItem = context.localStorage.set.bind(context.localStorage);
+  vm.runInContext(source.slice(source.indexOf("async function toggleModelDropdown("), source.indexOf("const shortcutDefinitions")), context);
+  const pending = context.toggleModelDropdown();
+  context.activeEngine = "claude";
+  const models = [{ id: "available-sol" }];
+  request.resolve(models);
+  await pending;
+  assert.equal(context.availableModels.codex, models);
+  assert.equal(context.availableModels.claude, undefined);
+  assert.equal(context.localStorage.get("agenthub:codex-model-cache"), JSON.stringify(models));
+});
+
 test("a stale saved model is rejected before starting a Codex thread or turn", async () => {
   const f = fixture((message) => ({ result: message.method === "model/list" ? { data: [{ id: "available-sol" }] } : {} }));
   await assert.rejects(f.api.startCodexAppServerRun({

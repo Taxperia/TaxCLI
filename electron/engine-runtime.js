@@ -185,7 +185,7 @@ class EngineRuntime {
     if (!source || id === "node") return null;
     if (source.kind === "claude-native") return this.resolveClaudeRelease(source);
     if (!source.package) return null;
-    const name = source.package.replace("/", "%2F");
+    const name = encodeURIComponent(source.package);
     const latest = JSON.parse(await this.fetchText(`https://registry.npmjs.org/${name}/latest`));
     let version = String(latest?.version || "");
     let dist = latest?.dist;

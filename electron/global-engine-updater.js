@@ -35,7 +35,8 @@ function isInside(parent, child) {
 /** The file that actually runs for an invocation (a node script, or the binary/shim itself). */
 function installedPath(invocation) {
   if (!invocation) return "";
-  if (invocation.kind === "node-script") return invocation.prefix?.[invocation.prefix.length - 1] || "";
+  // node-script: the script itself; cmd/PowerShell shims: the shim file, not cmd.exe or powershell.exe.
+  if (["node-script", "cmd-script", "powershell-script"].includes(invocation.kind) && invocation.prefix?.length) return invocation.prefix[invocation.prefix.length - 1];
   return invocation.command || "";
 }
 
@@ -63,6 +64,8 @@ async function updateGlobalEngines(deps, { force = false, engines = Object.keys(
     const prefix = await deps.run(deps.npm, ["prefix", "-g"], 30000).catch(() => null);
     if (prefix?.code === 0) npmPrefix = String(prefix.stdout || "").trim().split(/\r?\n/).pop();
   }
+  // If npm cannot report its folder, fall back to the standard per-user location (%APPDATA%\npm).
+  if (!npmPrefix && deps.npm) npmPrefix = deps.defaultNpmPrefix || "";
   const results = [];
   for (const id of engines) {
     const invocation = await deps.resolveGlobal(id).catch(() => null);

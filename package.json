@@ -1,6 +1,6 @@
 {
   "name": "taxcli",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "A local-first Windows desktop workspace for running AI coding CLIs from one interface.",
   "author": "Taxperia",
@@ -35,7 +35,7 @@
     "dev": "node scripts/start.js",
     "check": "node --check electron/main.js && node --check electron/app-updates.js && node --check electron/preload.js && node --check electron/mobile-bridge.js && node --check electron/mobile-client.js && node --check electron/chatgpt-accounts.js && node --check electron/provider-usage.js && node --check electron/provider-environment.js && node --check electron/cloudflare.js && node --check electron/security-center.js && node --check electron/workspace-services.js && node --check electron/change-review.js && node --check electron/comparison-workspaces.js && node --check electron/workbench.js && node --check electron/workbench-ipc.js && node --check electron/task-queue.js && node --check electron/mcp-integration.js && node --check electron/process-guard.js && node --check src/agent-profiles.js && node --check src/office-mode.js && node --check src/model-router.js && node --check src/usage-analytics.js && node --check src/mcp-marketplace.js && node --check src/comparison-progress.js && node --check src/workbench.js && node --check electron/office-merge.js && node --check electron/engine-runtime.js && node --check electron/computer-control.js && node --check electron/computer-approval.js && node --check electron/computer-approval-preload.js && node --check src/custom-select.js && node --check electron/skills.js && node --check electron/approval-auto.js && node --check electron/global-engine-updater.js && node --check src/chat-navigator.js && node --check src/skills-settings.js && node --check src/schedules.js && node --check src/app.js && node --check scripts/start.js && node --check scripts/require-signing.js",
     "test": "node --test tests/*.test.js",
-    "security:audit": "npm audit --omit=dev --audit-level=high",
+    "security:audit": "npm audit --audit-level=high",
     "security:sbom": "npm sbom --sbom-format cyclonedx",
     "pack": "electron-builder --dir",
     "dist": "electron-builder --win",
@@ -43,12 +43,12 @@
   },
   "devDependencies": {
     "@electron/fuses": "2.1.3",
-    "electron": "^43.8.12",
-    "electron-builder": "^26.18.0",
-    "resedit": "1.7.2"
+    "electron": "^45.6.1",
+    "electron-builder": "27.0.0-alpha.16",
+    "resedit": "3.1.1"
   },
   "allowScripts": {
-    "electron@43.3.0": true
+    "electron@45.6.1": true
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
@@ -119,7 +119,11 @@
     ]
   },
   "overrides": {
-    "minimatch@9": "^11.0.9",
-    "minimatch@10": "^11.0.9"
+    "cross-spawn@7": "^7.1.2",
+    "glob@14": "^14.0.7",
+    "minimatch@9": "^11.0.10",
+    "minimatch@10": "^11.0.10",
+    "minimatch@11": "^11.0.10",
+    "tar@7": "^8.1.3"
   }
 }
