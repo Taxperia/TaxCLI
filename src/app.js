@@ -124,6 +124,7 @@ const defaultSettings = {
   homepage: "https://www.google.com",
   tips: true,
   autoUpdateClis: true,
+  silentUpdate: true,
   windowRestore: "default",
   systemNotifications: true,
   warningNotifications: false,
@@ -7046,6 +7047,7 @@ function applyUserSettings() {
   setField("settingsHomepage", userSettings.homepage);
   setField("settingsTips", userSettings.tips, true);
   setField("settingsAutoUpdateClis", userSettings.autoUpdateClis !== false, true);
+  setField("settingsSilentUpdate", userSettings.silentUpdate !== false, true);
   setField("settingsWindowRestore", userSettings.windowRestore);
   setField("settingsSystemNotifications", userSettings.systemNotifications, true);
   setField("settingsInAppNotifications", userSettings.inAppNotifications, true);
@@ -7110,6 +7112,7 @@ function applyUserSettings() {
   applyTheme(userSettings.theme);
   document.body.classList.toggle("compact-sidebar", Boolean(userSettings.compactSidebar));
   window.agentHub.setGlobalEngineAutoUpdate?.(userSettings.autoUpdateClis !== false).catch(() => {});
+  window.agentHub.setSilentUpdate?.(userSettings.silentUpdate !== false).catch(() => {});
   applyComposerSkin();
   document.body.classList.toggle("hide-changes-summary", userSettings.showChangesSummary === false);
   document.body.classList.toggle("beta-badge", Boolean(userSettings.betaBadge));
@@ -7140,6 +7143,7 @@ function collectAndSaveSettings(showConfirmation = true) {
     homepage: String(val("settingsHomepage", "https://www.google.com")).trim() || "https://www.google.com",
     tips: Boolean(val("settingsTips", true)),
     autoUpdateClis: Boolean(val("settingsAutoUpdateClis", true)),
+    silentUpdate: Boolean(val("settingsSilentUpdate", true)),
     windowRestore: String(val("settingsWindowRestore", "default")),
     systemNotifications: Boolean(val("settingsSystemNotifications", true)),
     inAppNotifications: Boolean(val("settingsInAppNotifications", true)),
@@ -7946,7 +7950,7 @@ window.agentHub.onEngineRuntimeProgress?.((progress) => {
 
 window.agentHub.onUpdateEvent?.((event) => {
   renderUpdateState(event);
-  if (event.type === "downloaded") pushNotification({ type: "update", title: "TaxCLI " + event.version + " hazır", message: "Güncelleme arka planda indirildi. Uygun olduğunda Ayarlar → Genel bölümünden kurup yeniden başlatabilirsin." });
+  if (event.type === "downloaded") pushNotification({ type: "update", title: "TaxCLI " + event.version + " hazır", message: event.silentInstall ? "Güncelleme indirildi. TaxCLI kapanırken ya da bilgisayar boştayken kendiliğinden kurulacak; istersen Ayarlar → Genel'den hemen kurabilirsin." : "Güncelleme arka planda indirildi. Uygun olduğunda Ayarlar → Genel bölümünden kurup yeniden başlatabilirsin." });
 });
 window.agentHub.getUpdateStatus?.().then(renderUpdateState).catch(() => {});
 

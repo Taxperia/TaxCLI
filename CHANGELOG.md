@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-05
+
+### Added
+
+- Silent install: a downloaded update installs when TaxCLI quits or while the computer is idle and no agent task runs (Settings → Genel, on by default)
+
+### Changed
+
+- Releases publish `latest.yml`, so installed copies find, download and install updates automatically; downloads are verified against its SHA-512 hash
+
 ## [0.1.3] - 2026-12-05
 
 ### Added

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, session, Tray, Menu, globalShortcut, Notification, screen, nativeTheme } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, session, Tray, Menu, globalShortcut, Notification, screen, nativeTheme, powerMonitor } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -480,7 +480,13 @@ function sendUpdateEvent(type, payload = {}) {
 
 function configureAutoUpdater() {
   if (!appUpdateService) appUpdateService = createAppUpdates({ app: { isPackaged: IS_PACKAGED, getVersion: () => app.getVersion() }, updater: autoUpdater,
-    emit: (event) => sendUpdateEvent(event.type, event), canInstall: () => activeRuns.size === 0 && parallelBatches.size === 0 });
+    emit: (event) => sendUpdateEvent(event.type, event), canInstall: () => activeRuns.size === 0 && parallelBatches.size === 0,
+    // Idle: nobody has touched the computer for 10 minutes, or TaxCLI sits in the tray and input stopped 2 minutes ago.
+    isIdle: () => {
+      const idleSeconds = powerMonitor.getSystemIdleTime();
+      const hidden = !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible() || mainWindow.isMinimized();
+      return idleSeconds >= 600 || (hidden && idleSeconds >= 120);
+    } });
   appUpdateService.start();
   return appUpdateService;
 }
@@ -2738,6 +2744,7 @@ ipcMain.handle("data:clear-local", async () => {
   return true;
 });
 ipcMain.handle("app:update-status", async () => configureAutoUpdater().snapshot());
+ipcMain.handle("app:set-silent-update", async (_event, enabled) => configureAutoUpdater().setSilentInstall(Boolean(enabled)));
 ipcMain.handle("app:check-for-updates", async () => configureAutoUpdater().check());
 ipcMain.handle("app:download-update", async () => configureAutoUpdater().download());
 ipcMain.handle("app:install-update", async () => configureAutoUpdater().install());

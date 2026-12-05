@@ -100,6 +100,7 @@ contextBridge.exposeInMainWorld("agentHub", {
   getUpdateStatus: () => ipcRenderer.invoke("app:update-status"),
   downloadUpdate: () => ipcRenderer.invoke("app:download-update"),
   installUpdate: () => ipcRenderer.invoke("app:install-update"),
+  setSilentUpdate: (enabled) => ipcRenderer.invoke("app:set-silent-update", Boolean(enabled)),
   openExternal: (url) => ipcRenderer.invoke("shell:open-external", url),
   openPath: (targetPath) => ipcRenderer.invoke("shell:open-path", targetPath),
   startTerminal: (projectPath) => ipcRenderer.invoke("terminal:start", projectPath),

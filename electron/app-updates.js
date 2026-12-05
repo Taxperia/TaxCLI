@@ -1,11 +1,14 @@
 const UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000;
+const IDLE_CHECK_MS = 60 * 1000;
 
-function createAppUpdates({ app, updater, emit, canInstall = () => true, timers = globalThis }) {
+// Silent install ("sessiz güncelleme"): once an update is downloaded it installs when
+// TaxCLI quits, or while the computer is idle and no agent task runs. Manual install stays available.
+function createAppUpdates({ app, updater, emit, canInstall = () => true, isIdle = () => false, timers = globalThis }) {
   let phase = "idle", version = "", percent = 0, error = "";
-  let checking = null, downloading = null, started = false;
-  let startupTimer, intervalTimer;
+  let checking = null, downloading = null, started = false, silent = false;
+  let startupTimer, intervalTimer, idleTimer;
   const listeners = [];
-  const snapshot = () => ({ supported: Boolean(app.isPackaged), currentVersion: app.getVersion(), latestVersion: version || app.getVersion(), version, phase, percent, error,
+  const snapshot = () => ({ supported: Boolean(app.isPackaged), currentVersion: app.getVersion(), latestVersion: version || app.getVersion(), version, phase, percent, error, silentInstall: silent,
     message: app.isPackaged ? "GitHub sürümleri otomatik kontrol edilir." : "Otomatik güncelleme yalnızca kurulu sürümde çalışır." });
   function notify(type) { emit({ type, ...snapshot() }); }
   function failed(reason) { error = String(reason?.message || reason || "Güncelleme başarısız.").slice(0, 1000); phase = "error"; notify("error"); }
@@ -24,6 +27,26 @@ function createAppUpdates({ app, updater, emit, canInstall = () => true, timers 
     phase = "downloading"; error = ""; percent = 0; notify("downloading");
     downloading = Promise.resolve().then(() => updater.downloadUpdate()).then(() => snapshot()).catch((reason) => { failed(reason); throw reason; }).finally(() => { downloading = null; });
     return downloading;
+  }
+  function armSilentInstall() {
+    const ready = silent && phase === "downloaded";
+    updater.autoInstallOnAppQuit = ready;
+    if (ready && !idleTimer) {
+      idleTimer = timers.setInterval(() => {
+        if (!silent || phase !== "downloaded" || !canInstall() || !isIdle()) return;
+        phase = "installing"; notify("installing");
+        updater.quitAndInstall(true, true);
+      }, IDLE_CHECK_MS);
+      idleTimer?.unref?.();
+    } else if (!ready && idleTimer) {
+      timers.clearInterval(idleTimer);
+      idleTimer = null;
+    }
+  }
+  function setSilentInstall(enabled) {
+    silent = Boolean(enabled);
+    if (started) armSilentInstall();
+    return snapshot();
   }
   function install() {
     if (!app.isPackaged) return false;
@@ -44,7 +67,7 @@ function createAppUpdates({ app, updater, emit, canInstall = () => true, timers 
     listen("update-available", (info) => { version = info.version; phase = "available"; notify("available"); download().catch(() => {}); });
     listen("update-not-available", () => { version = ""; phase = "not-available"; percent = 0; notify("not-available"); });
     listen("download-progress", (progress) => { percent = Math.min(100, Math.max(0, Math.round(Number(progress.percent) || 0))); notify("progress"); });
-    listen("update-downloaded", (info) => { version = info.version; phase = "downloaded"; percent = 100; error = ""; notify("downloaded"); });
+    listen("update-downloaded", (info) => { version = info.version; phase = "downloaded"; percent = 100; error = ""; notify("downloaded"); armSilentInstall(); });
     listen("error", failed);
     const runCheck = () => check().catch(() => {});
     startupTimer = timers.setTimeout(runCheck, 15000);
@@ -53,10 +76,11 @@ function createAppUpdates({ app, updater, emit, canInstall = () => true, timers 
   }
   function dispose() {
     timers.clearTimeout(startupTimer); timers.clearInterval(intervalTimer);
+    if (idleTimer) { timers.clearInterval(idleTimer); idleTimer = null; }
     for (const [name, handler] of listeners) updater.removeListener(name, handler);
     listeners.length = 0; started = false;
   }
-  return { start, check, download, install, snapshot, dispose };
+  return { start, check, download, install, snapshot, dispose, setSilentInstall };
 }
 
-module.exports = { createAppUpdates, UPDATE_INTERVAL_MS };
+module.exports = { createAppUpdates, UPDATE_INTERVAL_MS, IDLE_CHECK_MS };

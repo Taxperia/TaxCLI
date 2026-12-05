@@ -69,3 +69,38 @@ test("development builds never schedule updates and a current release does not d
   const current = fixture({ latest: null }); current.service.start(); await current.service.check();
   assert.equal(current.service.snapshot().phase, "not-available"); assert.equal(current.counters().downloads, 0);
 });
+
+test("silent install waits for a downloaded update, then installs on quit or when idle and free", async () => {
+  const { EventEmitter: Emitter } = require("node:events");
+  const { IDLE_CHECK_MS } = require("../electron/app-updates");
+  const updater = new Emitter(), scheduled = [], installs = [];
+  let busy = true, idle = false;
+  updater.checkForUpdates = async () => { updater.emit("update-available", { version: "0.2.0" }); };
+  updater.downloadUpdate = async () => { updater.emit("update-downloaded", { version: "0.2.0" }); };
+  updater.quitAndInstall = (silentFlag, restart) => installs.push([silentFlag, restart]);
+  const schedule = (fn, ms) => { const timer = { fn, ms }; scheduled.push(timer); return timer; };
+  const service = createAppUpdates({ app: { isPackaged: true, getVersion: () => "0.1.0" }, updater, emit: () => {},
+    canInstall: () => !busy, isIdle: () => idle,
+    timers: { setTimeout: schedule, setInterval: schedule, clearTimeout: () => {}, clearInterval: () => {} } });
+  service.start();
+  service.setSilentInstall(true);
+  assert.equal(updater.autoInstallOnAppQuit, false, "nothing to install before a download");
+  await service.check(); await service.download(); await settle();
+  assert.equal(updater.autoInstallOnAppQuit, true, "installs when TaxCLI quits");
+  const idleCheck = scheduled.find((timer) => timer.ms === IDLE_CHECK_MS);
+  assert.ok(idleCheck, "idle checks start after the download");
+  idleCheck.fn(); assert.equal(installs.length, 0, "an agent task blocks the install");
+  busy = false; idleCheck.fn(); assert.equal(installs.length, 0, "the user is still active");
+  idle = true; idleCheck.fn();
+  assert.deepEqual(installs, [[true, true]]);
+  assert.equal(service.snapshot().phase, "installing");
+});
+
+test("turning silent install off keeps the downloaded update for a manual install", async () => {
+  const f = fixture(); f.service.start(); f.service.setSilentInstall(true);
+  await f.service.check(); await f.service.download(); await settle();
+  assert.equal(f.updater.autoInstallOnAppQuit, true);
+  f.service.setSilentInstall(false);
+  assert.equal(f.updater.autoInstallOnAppQuit, false);
+  assert.equal(f.service.install(), true);
+});

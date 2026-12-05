@@ -83,7 +83,7 @@
           <div class="popup-menu profile-menu" id="profileMenu" role="menu" aria-label="Kullanıcı menüsü">
             <div class="profile-menu-head">
               <span class="avatar" id="profileMenuAvatar">TA</span>
-              <span><strong id="profileMenuName">Yerel kullanıcı</strong><small id="profileMenuMeta">Yerel çalışma alanı · v0.1.3</small></span>
+              <span><strong id="profileMenuName">Yerel kullanıcı</strong><small id="profileMenuMeta">Yerel çalışma alanı · v0.1.4</small></span>
             </div>
             <div class="profile-menu-group">
               <button role="menuitem" data-view-target="userSettings"><i class="fa-solid fa-gear"></i><span>Ayarlar</span><kbd>Ctrl ,</kbd></button>
@@ -668,6 +668,18 @@
                       ><input
                         type="checkbox"
                         id="settingsAutoUpdateClis"
+                        class="s-switch"
+                        checked
+                    /></label>
+                    <label class="s-row"
+                      ><span class="s-row-copy"
+                        ><strong>TaxCLI güncellemelerini sessizce kur</strong
+                        ><small
+                          >İndirilen yeni sürüm, TaxCLI kapanırken ya da bilgisayar boştayken (çalışan görev yokken) kendiliğinden kurulur ve uygulama yeniden açılır</small
+                        ></span
+                      ><input
+                        type="checkbox"
+                        id="settingsSilentUpdate"
                         class="s-switch"
                         checked
                     /></label>
