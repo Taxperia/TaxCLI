@@ -98,7 +98,7 @@ test("agent start keeps office prompts free of the planner persona and moves lon
   assert.match(main, /invocation\.kind === "cmd-script" \? 6000 : 24000/);
   assert.match(main, /promptBriefPath = await writePromptBrief\(projectPath, effectivePrompt\)/);
   assert.match(main, /child\.on\("close", \(code, signal\) => \{\n\s+removePromptBrief\(promptBriefPath\);/);
-  const app = require("node:fs").readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
+  const app = require("node:fs").readFileSync(path.join(__dirname, "../src/app.js"), "utf8").replaceAll("\r\n", "\n");
   assert.match(app, /officePhase: phase,/);
   assert.match(app, /mergeOfficeResults\(\{\n\s+batchId: job\.batchId,\n\s+apply: approvalMode !== "plan"/);
 });

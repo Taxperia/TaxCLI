@@ -80,6 +80,9 @@
     "directories": {
       "output": "release"
     },
+    "toolsets": {
+      "nsis": "0.0.0"
+    },
     "artifactName": "${productName}-Setup-${version}.${ext}",
     "fileOptions": {
       "extraResources": [
