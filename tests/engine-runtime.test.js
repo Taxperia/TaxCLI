@@ -147,7 +147,7 @@ test("node-script engines install their Node runtime first", { skip: process.pla
 
 test("main process prefers managed engines and installs without a terminal", () => {
   const main = require("node:fs").readFileSync(path.join(__dirname, "../electron/main.js"), "utf8");
-  assert.match(main, /const managed = engineRuntime\(\)\.resolve\(engineId\);\n\s+if \(managed\) return managed;/);
+  assert.match(main, /const managed = engineRuntime\(\)\.resolve\(engineId\);\r?\n\s+if \(managed\) return managed;/);
   assert.match(main, /if \(engineRuntime\(\)\.supports\(engineId\)\) \{[\s\S]{0,200}engineRuntime\(\)\.install\(engineId\)/);
   assert.match(main, /path\.join\(base, "TaxCLI", "engines"\)/);
   assert.match(main, /if \(engineId === "claude"\) runEnv\.DISABLE_AUTOUPDATER = "1";/);

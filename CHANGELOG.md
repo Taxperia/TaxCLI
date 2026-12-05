@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-05
+
+### Added
+
+- Five interface languages: Italian, Portuguese, Russian, Japanese, and Simplified Chinese. Select a language in the profile menu or General settings.
+
+### Fixed
+
+- The sidebar animates smoothly when opening and closing, including in compact mode. The saved layout is restored when TaxCLI opens.
+- The model picker keeps Codex results on the Codex engine when you switch engines while the list is loading.
+- Windows development and installed builds use separate Electron profiles. A second launch using the same profile focuses the existing window.
+- The embedded browser starts when first used and detaches during window reload and shutdown. Links and redirects use Electron’s current navigation event format.
+- Global CLI updates locate Windows npm scripts and per-user installations correctly.
+
+### Security
+
+- Updated Electron and the Windows build dependencies. Resolved the four reported CodeQL findings and included development dependencies in the CI audit.
+
 ## [0.1.4] - 2026-12-05
 
 ### Added

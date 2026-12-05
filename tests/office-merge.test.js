@@ -92,13 +92,13 @@ test("identical results from several workers merge once", () => {
 });
 
 test("agent start keeps office prompts free of the planner persona and moves long prompts to a brief file", () => {
-  const main = require("node:fs").readFileSync(path.join(__dirname, "../electron/main.js"), "utf8");
+  const main = require("node:fs").readFileSync(path.join(__dirname, "../electron/main.js"), "utf8").replaceAll("\r\n", "\n");
   assert.match(main, /if \(!officePhase\) workspaceDirectives\.push\(`Aktif uzman agent/);
   assert.match(main, /effectivePrompt = officePhase\n\s+\? `\[AI OFİSİ · SALT OKUNUR\]/);
   assert.match(main, /invocation\.kind === "cmd-script" \? 6000 : 24000/);
   assert.match(main, /promptBriefPath = await writePromptBrief\(projectPath, effectivePrompt\)/);
   assert.match(main, /child\.on\("close", \(code, signal\) => \{\n\s+removePromptBrief\(promptBriefPath\);/);
-  const app = require("node:fs").readFileSync(path.join(__dirname, "../src/app.js"), "utf8");
+  const app = require("node:fs").readFileSync(path.join(__dirname, "../src/app.js"), "utf8").replaceAll("\r\n", "\n");
   assert.match(app, /officePhase: phase,/);
   assert.match(app, /mergeOfficeResults\(\{\n\s+batchId: job\.batchId,\n\s+apply: approvalMode !== "plan"/);
 });

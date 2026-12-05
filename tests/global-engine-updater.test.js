@@ -69,6 +69,18 @@ test("a failed install is reported, not thrown", async () => {
   assert.match(result.error, /EACCES/);
 });
 
+test("cmd shims are located by their own path, and npm's standard folder is the fallback", async () => {
+  const shim = { command: "cmd.exe", prefix: ["/d", "/s", "/c", path.join(npmPrefix, "codex.cmd")], kind: "cmd-script" };
+  assert.deepEqual(planUpdate("codex", shim, npmPrefix), { method: "npm", package: "@openai/codex" });
+  const { deps, calls } = fakeDeps({ versions: { codex: "0.1.0" }, latest: { "@openai/codex": "0.200.0" } });
+  const run = deps.run;
+  deps.run = async (invocation, args, timeout) => (args[0] === "prefix" ? { code: 1, stdout: "", stderr: "'C:\\Program' is not recognized" } : run(invocation, args, timeout));
+  deps.defaultNpmPrefix = npmPrefix;
+  const [result] = await updateGlobalEngines(deps, { engines: ["codex"] });
+  assert.equal(result.updated, true);
+  assert.ok(calls.some((call) => call.join(" ") === "npm.cmd install -g @openai/codex@latest"));
+});
+
 test("version comparison", () => {
   assert.equal(isNewer("0.200.0", "codex-cli 0.172.0"), true);
   assert.equal(isNewer("1.0.0", "1.0.0"), false);

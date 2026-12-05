@@ -41,7 +41,7 @@ test("development EXE embeds the application icon without changing Electron and 
 test("a branded source launch keeps development icon paths and installed releases keep their packaged identity", () => {
   const mainDirectory = path.resolve(__dirname, "../electron");
   const source = fs.readFileSync(path.join(mainDirectory, "main.js"), "utf8");
-  const configuration = source.slice(source.indexOf("const IS_PACKAGED ="), source.indexOf("\nfunction showMainWindow"));
+  const configuration = source.slice(source.indexOf("const IS_PACKAGED ="), source.indexOf('\nif (process.platform === "win32" && !IS_PACKAGED)'));
   const resourcesPath = path.resolve("fixture-resources");
   const read = (defaultApp) => vm.runInNewContext(`${configuration}\n({ packaged: IS_PACKAGED, id: APP_ID, icon: APP_ICON })`, {
     app: { isPackaged: true }, process: { platform: "win32", resourcesPath, defaultApp }, path, __dirname: mainDirectory

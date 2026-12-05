@@ -3,24 +3,25 @@ const IDLE_CHECK_MS = 60 * 1000;
 
 // Silent install ("sessiz güncelleme"): once an update is downloaded it installs when
 // TaxCLI quits, or while the computer is idle and no agent task runs. Manual install stays available.
-function createAppUpdates({ app, updater, emit, canInstall = () => true, isIdle = () => false, timers = globalThis }) {
+function createAppUpdates({ app, updater, emit, feedConfigured = true, canInstall = () => true, isIdle = () => false, timers = globalThis }) {
+  const supported = Boolean(app.isPackaged && feedConfigured);
   let phase = "idle", version = "", percent = 0, error = "";
   let checking = null, downloading = null, started = false, silent = false;
   let startupTimer, intervalTimer, idleTimer;
   const listeners = [];
-  const snapshot = () => ({ supported: Boolean(app.isPackaged), currentVersion: app.getVersion(), latestVersion: version || app.getVersion(), version, phase, percent, error, silentInstall: silent,
-    message: app.isPackaged ? "GitHub sürümleri otomatik kontrol edilir." : "Otomatik güncelleme yalnızca kurulu sürümde çalışır." });
+  const snapshot = () => ({ supported, currentVersion: app.getVersion(), latestVersion: version || app.getVersion(), version, phase, percent, error, silentInstall: silent,
+    message: supported ? "GitHub sürümleri otomatik kontrol edilir." : "Bu sürüm elle güncellenir." });
   function notify(type) { emit({ type, ...snapshot() }); }
   function failed(reason) { error = String(reason?.message || reason || "Güncelleme başarısız.").slice(0, 1000); phase = "error"; notify("error"); }
   function listen(name, handler) { updater.on(name, handler); listeners.push([name, handler]); }
   async function check() {
-    if (!app.isPackaged || downloading || phase === "downloaded") return snapshot();
+    if (!supported || downloading || phase === "downloaded") return snapshot();
     if (checking) return checking;
     checking = Promise.resolve().then(() => updater.checkForUpdates()).then(() => snapshot()).catch((reason) => { failed(reason); throw reason; }).finally(() => { checking = null; });
     return checking;
   }
   async function download() {
-    if (!app.isPackaged) return snapshot();
+    if (!supported) return snapshot();
     if (phase === "downloaded") return snapshot();
     if (downloading) return downloading;
     if (!version) throw new Error("Önce güncellemeleri kontrol edin.");
@@ -49,14 +50,14 @@ function createAppUpdates({ app, updater, emit, canInstall = () => true, isIdle 
     return snapshot();
   }
   function install() {
-    if (!app.isPackaged) return false;
+    if (!supported) return false;
     if (phase !== "downloaded") throw new Error("Güncelleme henüz indirilmedi.");
     if (!canInstall()) throw new Error("Çalışan ajan görevi var. Güncellemeyi kurmadan önce görevin tamamlanmasını bekleyin.");
     updater.quitAndInstall(false, true);
     return true;
   }
   function start() {
-    if (started || !app.isPackaged) return;
+    if (started || !supported) return;
     started = true;
     // Own download retries and retain the ready installer across later checks.
     updater.autoDownload = false;

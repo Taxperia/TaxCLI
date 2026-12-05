@@ -1,7 +1,28 @@
 const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, session, Tray, Menu, globalShortcut, Notification, screen, nativeTheme, powerMonitor } = require("electron");
 const { spawn } = require("node:child_process");
-const fs = require("node:fs/promises");
+const { existsSync, mkdirSync } = require("node:fs");
 const path = require("node:path");
+
+// A renamed development EXE reports isPackaged=true even when loading a source folder.
+const IS_PACKAGED = app.isPackaged && !process.defaultApp;
+const APP_ID = IS_PACKAGED ? "com.taxperia.taxcli" : "com.taxperia.taxcli.dev";
+const APP_ICON = process.platform === "win32"
+  ? (IS_PACKAGED ? path.join(process.resourcesPath, "logo-icon.ico") : path.join(__dirname, "..", "src", "logo-icon.ico"))
+  : path.join(__dirname, "..", "src", "logo-icon.png");
+
+if (process.platform === "win32" && !IS_PACKAGED) {
+  // The branded development EXE otherwise shares the installed app's Chromium profile.
+  const devProfile = `${app.getPath("userData")}-dev`;
+  mkdirSync(devProfile, { recursive: true });
+  app.setPath("userData", devProfile);
+}
+if (!app.requestSingleInstanceLock()) {
+  // Quit immediately before Chromium opens this profile's caches.
+  app.exit(0);
+  return;
+}
+
+const fs = require("node:fs/promises");
 const crypto = require("node:crypto");
 const os = require("node:os");
 const { autoUpdater } = require("electron-updater");
@@ -480,6 +501,7 @@ function sendUpdateEvent(type, payload = {}) {
 
 function configureAutoUpdater() {
   if (!appUpdateService) appUpdateService = createAppUpdates({ app: { isPackaged: IS_PACKAGED, getVersion: () => app.getVersion() }, updater: autoUpdater,
+    feedConfigured: IS_PACKAGED && existsSync(path.join(process.resourcesPath, "app-update.yml")),
     emit: (event) => sendUpdateEvent(event.type, event), canInstall: () => activeRuns.size === 0 && parallelBatches.size === 0,
     // Idle: nobody has touched the computer for 10 minutes, or TaxCLI sits in the tray and input stopped 2 minutes ago.
     isIdle: () => {
@@ -633,13 +655,6 @@ async function removeMirroredOpenCodeAuth(providerId, expectedKey) {
   return true;
 }
 
-// A renamed development EXE reports isPackaged=true even when loading a source folder.
-const IS_PACKAGED = app.isPackaged && !process.defaultApp;
-const APP_ID = IS_PACKAGED ? "com.taxperia.taxcli" : "com.taxperia.taxcli.dev";
-const APP_ICON = process.platform === "win32"
-  ? (IS_PACKAGED ? path.join(process.resourcesPath, "logo-icon.ico") : path.join(__dirname, "..", "src", "logo-icon.ico"))
-  : path.join(__dirname, "..", "src", "logo-icon.png");
-
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
     createWindow();
@@ -716,8 +731,8 @@ function createWindow() {
     if (!win.isDestroyed()) win.show();
   });
   win.loadFile(path.join(__dirname, "..", "src", "index.html"));
-  win.webContents.on("will-navigate", (event, url) => {
-    if (url !== win.webContents.getURL()) event.preventDefault();
+  win.webContents.on("will-navigate", (event) => {
+    if (event.url !== win.webContents.getURL()) event.preventDefault();
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith("https://")) shell.openExternal(url);
@@ -738,13 +753,13 @@ function createWindow() {
   });
   win.webContents.on("did-attach-webview", (_event, guest) => {
     guest.setWindowOpenHandler(() => ({ action: "deny" }));
-    const guardNavigation = (navigationEvent, url) => {
-      if (!isAllowedEmbeddedBrowserUrl(url, { allowBlank: true })) navigationEvent.preventDefault();
+    const guardNavigation = (event) => {
+      if (!isAllowedEmbeddedBrowserUrl(event.url, { allowBlank: true })) event.preventDefault();
     };
     guest.on("will-navigate", guardNavigation);
     guest.on("will-redirect", guardNavigation);
-    guest.on("will-frame-navigate", (navigationEvent, details) => {
-      if (details?.isMainFrame !== false) guardNavigation(navigationEvent, details?.url);
+    guest.on("will-frame-navigate", (event) => {
+      if (event.isMainFrame) guardNavigation(event);
     });
   });
   win.on("close", (event) => {
@@ -2333,19 +2348,34 @@ function globalUpdateStatePath() {
 function readGlobalUpdateState() {
   try { return JSON.parse(require("node:fs").readFileSync(globalUpdateStatePath(), "utf8")) || {}; } catch { return {}; }
 }
+// npm.cmd lives under "C:\Program Files\nodejs" on most machines; running it through
+// `cmd.exe /s /c` breaks on the space. Run npm's own CLI script with Node instead.
+async function resolveNpmInvocation() {
+  const shim = await resolveCommand("npm").catch(() => null);
+  if (!shim) return null;
+  const shimPath = shim.kind === "cmd-script" ? shim.prefix[shim.prefix.length - 1] : shim.command;
+  const npmCli = path.join(path.dirname(shimPath), "node_modules", "npm", "bin", "npm-cli.js");
+  if (await pathExists(npmCli)) {
+    const node = await resolveNodeBinary();
+    if (node) return { command: node.command, prefix: [...node.prefix, npmCli], kind: "node-script" };
+  }
+  return shim;
+}
+
 function updateGlobalEngines({ force = false } = {}) {
   if (globalEngineUpdateRun) return globalEngineUpdateRun;
   const state = readGlobalUpdateState();
   globalEngineUpdateRun = (async () => {
-    const npm = await resolveCommand("npm").catch(() => null);
+    const npm = await resolveNpmInvocation();
     const winget = process.platform === "win32" ? await resolveCommand("winget").catch(() => null) : null;
     const results = await globalEngineUpdater.updateGlobalEngines({
       resolveGlobal: resolveGlobalInvocation,
       npm,
       winget,
+      defaultNpmPrefix: process.env.APPDATA ? path.join(process.env.APPDATA, "npm") : "",
       run: (invocation, args, timeoutMs) => captureCommand(invocation, args, timeoutMs),
       latestNpmVersion: async (pkg) => {
-        const response = await fetch(`https://registry.npmjs.org/${pkg.replace("/", "%2F")}/latest`, { signal: AbortSignal.timeout(15000) });
+        const response = await fetch(`https://registry.npmjs.org/${pkg.replaceAll("/", "%2F")}/latest`, { signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error(`npm kayıt sunucusu HTTP ${response.status}`);
         return String((await response.json())?.version || "");
       },
@@ -3705,6 +3735,7 @@ app.whenReady().then(async () => {
   configureBrowserSession();
   workbench = registerWorkbench({ ipcMain, app, dialog, safeStorage, createSnapshotManager, createSecurityCenter, resolveEngineInvocation, checkEngineAuth, captureCommand, listEngineModels, writeConversationHistory, readConversationHistory, queueConversationMutation, activeRuns });
   createWindow();
+  app.on("second-instance", showMainWindow);
   configureTray(true);
   configureAutoUpdater();
   const runScheduledEngineUpdates = async () => {
