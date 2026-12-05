@@ -6,6 +6,60 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-05
+
+### Added
+
+- Plugin store: Discover/Installed tabs, search, categories, featured cards and official brand logos; new official remote MCP plugins for Linear, Sentry, Neon, Hugging Face and Stripe; local MCP servers (Playwright, Filesystem, Memory, Sequential Thinking) can be added from the store
+- Scheduled tasks: once, hourly, daily, weekdays or weekly schedules that queue a task in the chosen project and AI while TaxCLI is open; a missed run starts once on the next launch
+- Composer styles (Settings → Görünüm → Sohbet kutusu): Hap (new default), Klasik (previous look), top tabs, dock, glowing border (color, animation on/off, spin/pulse/flow/shimmer, speed), browser tabs, context bar, focus and paper; all follow the active theme
+- "Otomatik" approval mode picks a mode per task: questions and analysis run read-only, change requests run with edit approval, unclear tasks keep asking
+- Engines TaxCLI installed update themselves to the latest official release (npm registry integrity or Claude's release checksum); the user's own CLI installs are updated through npm, WinGet or the CLI's own updater (can be turned off in Settings → Genel); "Güncellemeleri denetle" on the Connections page runs both now
+- Claude usage and plan limits in Settings → Kullanım ve plan, with a per-AI picker; Claude models are read live from the signed-in account
+- Collapsible sidebar (Ctrl+B) that opens on hover at the left edge; archived chats moved to Settings → Arşivlenen sohbetler
+- Tools & MCP settings rebuilt: installed servers, custom remote/local servers, suggested servers and an advanced JSON editor
+- Setting to hide the edited-files card
+
+- Built-in engines: Codex, OpenCode, Copilot CLI, Gemini CLI (with a private Node.js runtime) and Claude Code install into `%LOCALAPPDATA%\TaxCLI\engines` from their official sources with pinned versions and verified hashes; no global npm, WinGet or terminal is needed, users only sign in
+- Onboarding offers "install missing engines" and connection cards show live download progress
+- Computer control (Settings → Bilgisayar kontrolü): a built-in `taxcli_computer` MCP server for Codex, Claude Code and OpenCode with screenshot, window, mouse, keyboard, clipboard and app/URL tools; off by default, per-capability permissions, per-action approval card, `Ctrl+Alt+Esc` kill switch, sensitive-app and password-field blocking, rate limiting and an action log
+- Themed custom dropdowns replace native selects in Settings and AI Office
+- Figma, Notion, Slack, Supabase and Vercel plugins connect to each vendor's official remote MCP server through a pinned `mcp-remote` bridge with browser OAuth (Slack uses the user's own Slack app client)
+- Rules & Skills rebuilt: a multi-skill library with templates, editor, SKILL.md import/export, per-skill "when needed"/"every run" modes, and a separate rule list; enabled skills are synced to `.taxcli/skills/*/SKILL.md` for each run
+- Conversation right-click menu: pin, rename (F2), archive, delete, copy project path and "Open in" VS Code, Cursor, Windsurf, Zed, File Explorer or the TaxCLI terminal (also on project rows)
+- Chat navigator on the right edge with hover previews of each prompt and answer
+- Redesigned profile menu: usage, shortcuts, language, help, docs, changelog, disconnect mobile and quit
+
+### Changed
+
+- New theme layer: AI Office, plugins, connections, notifications and Settings use theme tokens, so Gece and Açık render correctly; Settings typography matches the main pages; theme previews redrawn
+- Sidebar: Settings moved to the profile menu ("Ayarlar"), "Yeni görev" renamed "Yeni sohbet", credit and "Güvenli çalışma alanı" text removed
+- Hap composer: + button at the far left, approval mode as text with run tuning and model picker on a second row, new send icon, provider prefixes such as "opencode/" dropped from model names
+- Model lists expire after 10–15 minutes instead of lasting the whole session
+- Expanded edited-files card keeps one medium width with a scrollable diff area
+- Browser plugin settings live only in Settings → Tarayıcı
+- AI Office: planning and read-only workers no longer inherit the "ask questions / wait for approval" plan-mode persona; manager plans are parsed from prose, names and nested braces; fallback plans give each role a distinct, non-overlapping slice; worker prompts list teammates and owned paths
+- AI Office: TaxCLI now merges workers' non-conflicting file changes into the main project itself (after a snapshot) and hands only real conflicts, with diffs, to the manager
+- Long prompts that exceed the Windows command-line limit are delivered through a temporary brief file instead of being truncated or mangled
+- The edited-files card is compact, uses theme tokens and widens only while a diff is open; Settings panels use one token set across all themes
+
+### Fixed
+
+- Development Center showed "select a project" and a raw IPC error when loading failed; empty and missing project paths now give clear messages
+- The "Karşılaştırmayı durdur" button was visible while no comparison ran
+- Hovering the Hap composer's engine logos made the input jump between one and two rows
+- The code-review skill template had no icon
+- Light theme engine chips and suggestion buttons stayed dark
+- Light theme message text and bold text were nearly invisible
+- A stray statement in provider usage refresh threw a `ReferenceError`; errors are recorded in the notification history again
+- "Clear all local data" only appears under General
+- The chat column no longer shows a horizontal scrollbar and is wider (980px)
+- Onboarding wizard: readable type sizes, switch rows no longer wrap under their labels, theme-aware buttons and state pills
+
+### Security
+
+- Updated electron-builder 26.18.0, electron-updater 6.8.11 and pdfjs-dist 6.5.438; minimatch 9/10 overridden to 11.0.9 (GHSA-g3hv-75wg-m249). `npm audit` reports 0 vulnerabilities
+
 ## [0.1.2] - 2026-10-30
 
 ### Changed

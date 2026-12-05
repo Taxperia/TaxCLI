@@ -24,6 +24,7 @@ function runStream() {
     activeRuns: new Map(), runId: "fixture", event: { sender: {} }, engine: { accountLabel: "OpenCode" },
     guardProcess: () => () => {}, createOpenCodeDiagnostics, redactSensitive,
     projectPath: "fixture", debugStream: false, process: { platform: "linux" },
+    promptBriefPath: "", removePromptBrief: () => {},
     createSecurityCenter: () => ({ audit: async () => {} }),
     emitAgentEvent: (_sender, _id, event) => events.push(event),
     setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},

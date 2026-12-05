@@ -3,7 +3,15 @@
   const api = window.agentHub;
   const $ = (selector) => document.querySelector(selector);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
-  const request = (action, payload = {}) => api.workbenchRequest(action, { projectPath: host.project(), ...payload });
+  // Actions the main process resolves against the selected project folder.
+  const projectActions = new Set(["list", "checks-plan", "checks", "arena-create", "knowledge-import", "sessions-scan", "session-import", "branch-create", "branches-compare"]);
+  const cleanError = (error) => new Error(String(error?.message || error).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ""));
+  const request = async (action, payload = {}) => {
+    const body = { projectPath: host.project(), ...payload };
+    if (projectActions.has(action) && !body.projectPath) throw new Error("Önce kenar çubuğundan bir proje seç.");
+    try { return await api.workbenchRequest(action, body); }
+    catch (error) { throw cleanError(error); }
+  };
   const tabs = [["review", "fa-code-compare", "İnceleme"], ["arena", "fa-trophy", "Model Arena"], ["runs", "fa-clock-rotate-left", "Çalışma kaydı"], ["recipes", "fa-list-check", "Görev tarifleri"], ["health", "fa-heart-pulse", "Proje sağlığı"], ["branches", "fa-code-branch", "Dallar"], ["knowledge", "fa-book", "Bilgi kasası"], ["doctor", "fa-stethoscope", "Sağlayıcı doktoru"], ["sessions", "fa-file-import", "Oturum aktar"]];
   const statuses = { running: "Çalışıyor", completed: "Tamamlandı", failed: "Başarısız", cancelled: "Durduruldu", interrupted: "Kesintiye uğradı", judged: "Hakem değerlendirdi", "needs-attention": "İlgi gerekiyor", pending: "Bekliyor" };
   let host, tab = "review", data = {}, detail = null, selectedRun = "", sessions = [], diagnostics = {}, refreshToken = 0, branchDiff = null, loadedProject = "";
@@ -79,7 +87,16 @@
     const token = ++refreshToken;
     if (!host.project()) return render();
     if (loadedProject !== host.project()) { detail = null; selectedRun = ""; branchDiff = null; sessions = []; loadedProject = host.project(); }
-    const result = await request("list");
+    let result;
+    try { result = await request("list"); }
+    catch (error) {
+      if (token !== refreshToken) return;
+      // Do not leave a stale "select a project" panel behind; show why loading failed.
+      data = {}; loadedProject = "";
+      const content = $("#workbenchContent");
+      if (content) content.innerHTML = `<div class="wb-empty"><i class="fa-solid fa-triangle-exclamation"></i><p>${esc(error.message)}</p>${button("refresh", "Tekrar dene")}</div>`;
+      throw error;
+    }
     if (token !== refreshToken) return;
     data = result;
     for (const report of data.diagnostics || []) diagnostics[report.engineId] = report;

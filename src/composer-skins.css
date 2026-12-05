@@ -1,0 +1,212 @@
+/* Composer skins (Ayarlar → Görünüm → Sohbet kutusu).
+   Each skin restyles the same composer DOM; body.cs-<id> picks one, cs-classic keeps the original look.
+   Colors come from the active theme's tokens so every skin follows TaxCLI / Koyu / Gece / Açık. */
+
+@property --cs-glow-angle { syntax:"<angle>"; initial-value:0deg; inherits:false; }
+
+body { --cs-surface:var(--panel-2); --cs-g1:#3b82f6; --cs-g2:#8b5cf6; --cs-g3:#ec4899; --cs-glow-speed:4s; }
+body[data-glow-color] { --cs-g1:var(--cs-glow-base); --cs-g2:oklch(from var(--cs-glow-base) l c calc(h + 45)); --cs-g3:oklch(from var(--cs-glow-base) calc(l + .08) c calc(h + 100)); }
+body[data-glow-speed="slow"] { --cs-glow-speed:7s; }
+body[data-glow-speed="fast"] { --cs-glow-speed:2.2s; }
+
+/* Shared: every non-classic skin uses theme surfaces instead of the original fixed gradient. */
+body:not(.cs-classic) #workspaceView .composer { background:var(--cs-surface); border-color:var(--line); }
+body:not(.cs-classic) #workspaceView .composer #contextChips:empty,
+body:not(.cs-classic) #workspaceView .composer #attachmentTray:empty { display:none; }
+body:not(.cs-classic) #workspaceView .send-button { background:var(--accent); color:var(--on-accent); }
+body:not(.cs-classic) #workspaceView .send-button:hover { filter:brightness(1.1); }
+body:not(.cs-classic) #workspaceView .engine-chip.active { border-color:var(--accent); color:var(--text); background:var(--accent-soft); }
+
+/* 01 · Hap ─────────────────────────────────────────────────────── */
+body.cs-hap #workspaceView .composer { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:8px 8px 8px 10px; border-radius:30px; box-shadow:0 18px 50px rgba(0,0,0,.28); }
+body.cs-hap #workspaceView .composer > :is(#contextChips,#attachmentTray) { order:-1; flex:1 0 100%; margin:2px 6px 0; }
+body.cs-hap #workspaceView .composer > #engineStrip { order:0; flex:0 0 auto; overflow:visible; flex-wrap:nowrap; gap:0; margin:0; padding:0 4px 0 0; }
+body.cs-hap #workspaceView #engineStrip .engine-chip { width:30px; height:30px; padding:0; justify-content:center; border-radius:50%; border:2px solid var(--cs-surface); background:var(--bg); font-size:0; gap:0; margin-left:-9px; position:relative; transition:transform .15s ease,margin .15s ease; }
+body.cs-hap #workspaceView #engineStrip .engine-chip:first-child { margin-left:0; }
+body.cs-hap #workspaceView #engineStrip .engine-chip:hover { transform:translateY(-2px); z-index:2; }
+body.cs-hap #workspaceView #engineStrip .engine-chip.active { z-index:3; box-shadow:0 0 0 2px var(--accent); }
+body.cs-hap #workspaceView #engineStrip .engine-chip :is(.mini-dot,small) { display:none; }
+body.cs-hap #workspaceView #engineStrip .engine-chip > i { font-size:12px; }
+body.cs-hap #workspaceView #engineStrip .engine-logo { width:14px; height:14px; }
+body.cs-hap #workspaceView .composer textarea { order:1; flex:1 1 0; min-width:120px; height:44px; padding:11px 6px; font-size:14.5px; }
+body.cs-hap #workspaceView .composer-footer { display:contents; }
+body.cs-hap #workspaceView .composer-footer > .menu-anchor { order:2; }
+body.cs-hap #workspaceView .composer-footer > .composer-actions { order:3; }
+body.cs-hap #workspaceView #approvalLabel,
+body.cs-hap #workspaceView #approvalButton .fa-chevron-down { display:none; }
+body.cs-hap #workspaceView .send-button { width:42px; height:42px; border-radius:50%; }
+
+/* 03 · Üst şerit sekmeleri ───────────────────────────────────── */
+body.cs-tabs #workspaceView .composer { padding:0; border-radius:16px; }
+body.cs-tabs #workspaceView .composer > #engineStrip { margin:0; padding:6px; gap:2px; border-bottom:1px solid var(--line); }
+body.cs-tabs #workspaceView #engineStrip .engine-chip { height:34px; border:0; border-radius:9px; background:transparent; padding:0 12px; }
+body.cs-tabs #workspaceView #engineStrip .engine-chip:hover { background:var(--panel-3); color:var(--text); }
+body.cs-tabs #workspaceView #engineStrip .engine-chip.active { background:var(--accent-soft); color:var(--accent); box-shadow:none; }
+body.cs-tabs #workspaceView .composer > :is(#contextChips,#attachmentTray) { margin:10px 16px 0; }
+body.cs-tabs #workspaceView .composer textarea { height:92px; padding:14px 18px; }
+body.cs-tabs #workspaceView .composer-footer { padding:9px 12px; border-top:1px solid var(--line); }
+
+/* 05 · Dock ─────────────────────────────────────────────────────── */
+body.cs-dock #workspaceView .composer { border-radius:22px; padding:16px 16px 12px; }
+body.cs-dock #workspaceView .composer-wrap > #engineStrip { width:max-content; max-width:100%; margin:14px auto 0; padding:8px 12px; gap:8px; flex-wrap:nowrap; align-items:flex-end; border:1px solid var(--line); border-radius:22px; background:color-mix(in srgb,var(--panel-2) 88%,transparent); box-shadow:0 18px 44px rgba(0,0,0,.3); }
+body.cs-dock #workspaceView #engineStrip .engine-chip { position:relative; width:44px; height:44px; padding:0; justify-content:center; border:0; border-radius:13px; background:var(--panel-3); font-size:0; gap:0; transition:width .15s ease,height .15s ease,transform .15s ease; }
+body.cs-dock #workspaceView #engineStrip .engine-chip:hover { transform:translateY(-4px); }
+body.cs-dock #workspaceView #engineStrip .engine-chip :is(.mini-dot,small) { display:none; }
+body.cs-dock #workspaceView #engineStrip .engine-logo { width:20px; height:20px; }
+body.cs-dock #workspaceView #engineStrip .engine-chip > i { font-size:16px; }
+body.cs-dock #workspaceView #engineStrip .engine-chip.active { width:54px; height:54px; border-radius:16px; background:var(--accent-soft); box-shadow:none; }
+body.cs-dock #workspaceView #engineStrip .engine-chip.active .engine-logo { width:26px; height:26px; }
+body.cs-dock #workspaceView #engineStrip .engine-chip.active::after { content:""; position:absolute; bottom:-7px; left:50%; width:5px; height:5px; margin-left:-2.5px; border-radius:50%; background:var(--text); }
+body.cs-dock #workspaceView #engineStrip .global-engine-chip { border:1px dashed var(--line); background:transparent; }
+
+/* 08 · Işıklı kenar ─────────────────────────────────────────────── */
+body.cs-glow #workspaceView .composer { position:relative; border-color:transparent; border-radius:18px; box-shadow:0 0 46px color-mix(in srgb,var(--cs-g2) 26%,transparent); }
+body.cs-glow #workspaceView .composer::before { content:""; position:absolute; inset:-1px; padding:1.5px; border-radius:inherit; pointer-events:none; z-index:2;
+  background:conic-gradient(from var(--cs-glow-angle),var(--cs-g1),var(--cs-g2),var(--cs-g3),var(--cs-g1));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+body.cs-glow #workspaceView .send-button { background:linear-gradient(135deg,var(--cs-g1),var(--cs-g2)); color:#fff; }
+body.cs-glow.glow-animated[data-glow-anim="spin"] #workspaceView .composer::before { animation:cs-glow-spin var(--cs-glow-speed) linear infinite; }
+body.cs-glow.glow-animated[data-glow-anim="pulse"] #workspaceView .composer { animation:cs-glow-pulse var(--cs-glow-speed) ease-in-out infinite; }
+body.cs-glow.glow-animated[data-glow-anim="pulse"] #workspaceView .composer::before { animation:cs-glow-fade var(--cs-glow-speed) ease-in-out infinite; }
+body.cs-glow.glow-animated[data-glow-anim="flow"] #workspaceView .composer::before { background:linear-gradient(90deg,var(--cs-g1),var(--cs-g2),var(--cs-g3),var(--cs-g1)); background-size:300% 100%; animation:cs-glow-flow var(--cs-glow-speed) linear infinite; }
+body.cs-glow.glow-animated[data-glow-anim="shimmer"] #workspaceView .composer { border-color:var(--line); }
+body.cs-glow.glow-animated[data-glow-anim="shimmer"] #workspaceView .composer::before { background:conic-gradient(from var(--cs-glow-angle),transparent 0 62%,var(--cs-g1) 76%,var(--cs-g3) 88%,transparent 100%); animation:cs-glow-spin var(--cs-glow-speed) linear infinite; }
+@keyframes cs-glow-spin { to { --cs-glow-angle:360deg; } }
+@keyframes cs-glow-flow { to { background-position:300% 0; } }
+@keyframes cs-glow-fade { 0%,100% { opacity:.45; } 50% { opacity:1; } }
+@keyframes cs-glow-pulse { 0%,100% { box-shadow:0 0 22px color-mix(in srgb,var(--cs-g2) 14%,transparent); } 50% { box-shadow:0 0 64px color-mix(in srgb,var(--cs-g2) 40%,transparent); } }
+@media (prefers-reduced-motion:reduce) { body.cs-glow #workspaceView .composer,body.cs-glow #workspaceView .composer::before { animation:none !important; } }
+
+/* 11 · Tarayıcı sekmeleri ───────────────────────────────────── */
+body.cs-browser #workspaceView .composer-wrap > #engineStrip { position:relative; z-index:1; margin:0 0 -1px 12px; gap:2px; flex-wrap:nowrap; align-items:flex-end; overflow-x:auto; scrollbar-width:none; }
+body.cs-browser #workspaceView #engineStrip .engine-chip { height:32px; border:1px solid transparent; border-bottom:0; border-radius:10px 10px 0 0; background:color-mix(in srgb,var(--panel) 70%,transparent); color:var(--muted); }
+body.cs-browser #workspaceView #engineStrip .engine-chip:hover { color:var(--text); }
+body.cs-browser #workspaceView #engineStrip .engine-chip.active { height:37px; border-color:var(--line); background:var(--cs-surface); color:var(--text); font-weight:600; box-shadow:none; }
+body.cs-browser #workspaceView .composer { border-radius:4px 16px 16px 16px; }
+
+/* 14 · Bağlam katmanı ───────────────────────────────────────── */
+.composer-context-bar { display:none; }
+body.cs-context #workspaceView .composer-context-bar { display:flex; align-items:center; gap:8px; margin:0 14px; padding:9px 14px; border:1px solid var(--line); border-bottom:0; border-radius:12px 12px 0 0; background:var(--panel); color:var(--muted); font-size:12px; min-width:0; }
+body.cs-context .composer-context-bar strong { color:var(--text); font-weight:600; }
+body.cs-context .composer-context-bar .ccb-sep { color:var(--line); }
+body.cs-context .composer-context-bar .ccb-item { display:inline-flex; align-items:center; gap:6px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+body.cs-context .composer-context-bar .ccb-trust { margin-left:auto; flex:0 0 auto; }
+body.cs-context .composer-context-bar .ccb-dot { width:7px; height:7px; border-radius:50%; background:var(--muted); }
+body.cs-context .composer-context-bar .ccb-trust.ok { color:var(--accent); }
+body.cs-context .composer-context-bar .ccb-trust.ok .ccb-dot { background:var(--accent); }
+body.cs-context #workspaceView .composer-wrap > #engineStrip { margin-bottom:10px; }
+body.cs-context #workspaceView #engineStrip .engine-chip { height:27px; font-size:11px; border-radius:999px; }
+body.cs-context #workspaceView .composer { border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,.32); }
+
+/* 15 · Sade odak (ses olmadan) ─────────────────────────────────── */
+body.cs-focus #workspaceView .composer-wrap { max-width:780px; margin-left:auto; margin-right:auto; }
+body.cs-focus #workspaceView .composer { background:transparent; border:0; border-bottom:2px solid var(--line); border-radius:0; box-shadow:none; padding:4px 2px 8px; transition:border-color .15s ease; }
+body.cs-focus #workspaceView .composer:focus-within { border-bottom-color:var(--accent); }
+body.cs-focus #workspaceView .composer textarea { height:64px; font-size:20px; line-height:1.45; }
+body.cs-focus #workspaceView .composer-wrap > #engineStrip { justify-content:center; gap:4px; margin-bottom:14px; }
+body.cs-focus #workspaceView #engineStrip .engine-chip { border:0; background:transparent; border-radius:0; padding:0 7px; font-size:11.5px; }
+body.cs-focus #workspaceView #engineStrip .engine-chip.active { background:transparent; color:var(--text); box-shadow:inset 0 -2px 0 var(--accent); }
+body.cs-focus #workspaceView .send-button { border-radius:50%; }
+
+/* 18 · Kağıt ───────────────────────────────────────────────────── */
+body.cs-paper { --cs-paper:color-mix(in srgb,var(--panel-2) 86%,#c8a46a); --cs-paper-line:color-mix(in srgb,var(--line) 70%,#c8a46a); --cs-clay:#c2603d; }
+body.cs-paper.theme-light { --cs-paper:#fffdf8; --cs-paper-line:#e4dccb; }
+body.cs-paper #workspaceView .composer { background:var(--cs-paper); border-color:var(--cs-paper-line); border-radius:20px; box-shadow:0 10px 32px rgba(60,40,10,.14); }
+body.cs-paper #workspaceView .composer textarea { font-family:Georgia,"Times New Roman",serif; font-size:16px; }
+body.cs-paper #workspaceView .send-button { width:38px; height:38px; border-radius:50%; background:var(--cs-clay); color:#fff; }
+body.cs-paper #workspaceView #engineStrip .engine-chip { border-radius:999px; border-color:var(--cs-paper-line); background:transparent; }
+body.cs-paper #workspaceView #engineStrip .engine-chip.active { border-color:var(--cs-clay); background:color-mix(in srgb,var(--cs-clay) 14%,transparent); color:var(--text); }
+body.cs-paper #workspaceView .suggestions button { border-color:var(--cs-paper-line); }
+
+/* ── Settings: skin picker with live mini previews ───────────────── */
+.composer-skin-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.composer-skin-card { display:grid; gap:8px; padding:8px; border:1px solid var(--line); border-radius:13px; background:var(--panel); color:var(--text); text-align:left; font:inherit; cursor:pointer; }
+.composer-skin-card:hover { border-color:color-mix(in srgb,var(--text) 22%,var(--line)); }
+.composer-skin-card.selected { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); }
+.composer-skin-card .theme-card-label small { color:var(--muted); font-size:10.5px; font-weight:500; margin-left:6px; }
+.csp { position:relative; height:92px; display:flex; flex-direction:column; justify-content:center; gap:6px; padding:10px; box-sizing:border-box; border-radius:9px; background:var(--bg); border:1px solid var(--line); overflow:hidden; }
+.csp i, .csp b, .csp u { display:block; font-style:normal; text-decoration:none; }
+.csp .l { height:4px; border-radius:2px; background:var(--muted); opacity:.45; }
+.csp .card { position:relative; border:1px solid var(--line); border-radius:8px; background:var(--panel-2); padding:7px; display:flex; flex-direction:column; gap:5px; }
+.csp .row { display:flex; align-items:center; gap:4px; }
+.csp .chip { width:16px; height:7px; border-radius:3px; background:var(--panel-3); border:1px solid var(--line); }
+.csp .chip.on { background:var(--accent); border-color:var(--accent); }
+.csp .dot { width:11px; height:11px; border-radius:50%; background:var(--panel-3); border:1.5px solid var(--panel-2); }
+.csp .dot.on { background:var(--accent); }
+.csp .send { width:12px; height:12px; border-radius:4px; background:var(--accent); margin-left:auto; flex:0 0 auto; }
+.csp .send.round { border-radius:50%; }
+.csp[data-skin="hap"] .card { flex-direction:row; align-items:center; border-radius:999px; padding:5px 6px; }
+.csp[data-skin="hap"] .dot + .dot { margin-left:-5px; }
+.csp[data-skin="tabs"] .card { padding:0; gap:0; }
+.csp[data-skin="tabs"] .tabs { display:flex; gap:3px; padding:4px; border-bottom:1px solid var(--line); }
+.csp[data-skin="tabs"] .body { padding:7px; display:flex; flex-direction:column; gap:5px; }
+.csp[data-skin="dock"] .dock { align-self:center; display:flex; align-items:flex-end; gap:3px; padding:3px 5px; border:1px solid var(--line); border-radius:7px; background:var(--panel-2); }
+.csp[data-skin="dock"] .dock .tile { width:9px; height:9px; border-radius:3px; background:var(--panel-3); }
+.csp[data-skin="dock"] .dock .tile.on { width:13px; height:13px; background:var(--accent); }
+.csp[data-skin="glow"] .card { border-color:transparent; box-shadow:0 0 14px color-mix(in srgb,var(--cs-g2) 35%,transparent); }
+.csp[data-skin="glow"] .card::before { content:""; position:absolute; inset:-1px; padding:1.5px; border-radius:inherit; background:conic-gradient(from var(--cs-glow-angle),var(--cs-g1),var(--cs-g2),var(--cs-g3),var(--cs-g1)); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; }
+.csp[data-skin="browser"] .tabs { display:flex; gap:2px; margin:0 0 -6px 6px; position:relative; z-index:1; }
+.csp[data-skin="browser"] .tab { width:22px; height:9px; border-radius:4px 4px 0 0; background:var(--panel-3); }
+.csp[data-skin="browser"] .tab.on { background:var(--panel-2); border:1px solid var(--line); border-bottom:0; }
+.csp[data-skin="browser"] .card { border-top-left-radius:2px; }
+.csp[data-skin="context"] .bar { margin:0 8px -6px; padding:3px 6px; border:1px solid var(--line); border-bottom:0; border-radius:5px 5px 0 0; background:var(--panel); display:flex; gap:4px; }
+.csp[data-skin="focus"] .under { height:16px; border-bottom:2px solid var(--accent); display:flex; align-items:center; }
+.csp[data-skin="paper"] .card { background:color-mix(in srgb,var(--panel-2) 86%,#c8a46a); border-color:color-mix(in srgb,var(--line) 70%,#c8a46a); border-radius:10px; }
+body.theme-light .csp[data-skin="paper"] .card { background:#fffdf8; border-color:#e4dccb; }
+.csp[data-skin="paper"] .send { background:#c2603d; border-radius:50%; }
+.csp[data-skin="classic"] .row .chip { width:20px; }
+
+.composer-glow-options { margin-top:12px; }
+.composer-glow-options[hidden] { display:none; }
+.glow-swatches { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.glow-swatch { width:28px; height:28px; border-radius:50%; border:2px solid var(--panel); box-shadow:0 0 0 1px var(--line); cursor:pointer; padding:0; }
+.glow-swatch.selected { box-shadow:0 0 0 2px var(--accent); }
+.glow-swatch.default { background:conic-gradient(#3b82f6,#8b5cf6,#ec4899,#3b82f6); }
+.glow-custom { position:relative; width:28px; height:28px; border-radius:50%; overflow:hidden; box-shadow:0 0 0 1px var(--line); cursor:pointer; }
+.glow-custom input { position:absolute; inset:-6px; width:40px; height:40px; border:0; padding:0; cursor:pointer; }
+.glow-custom.selected { box-shadow:0 0 0 2px var(--accent); }
+.glow-sub[hidden] { display:none; }
+
+/* Engine chips and suggestion buttons follow the theme in every skin (they were fixed-dark in Açık). */
+body #workspaceView .engine-chip { background:var(--panel); border-color:var(--line); color:color-mix(in srgb,var(--text) 70%,var(--muted)); }
+body #workspaceView .engine-chip small { color:var(--muted); }
+body #workspaceView .suggestions button { background:var(--panel); border-color:var(--line); color:color-mix(in srgb,var(--text) 70%,var(--muted)); }
+body #workspaceView .suggestions button:hover { color:var(--text); border-color:color-mix(in srgb,var(--text) 20%,var(--line)); }
+/* Hap: hover only lifts a logo (transform), never changes widths, so the pill cannot reflow or flicker. */
+body.cs-hap #workspaceView .composer-footer > .composer-actions { flex:0 0 auto; }
+
+/* ── Hap v2: [+][logos][input][send] on top, approval text · tuning · model below ── */
+body.cs-hap #workspaceView .composer { border-radius:24px; padding:8px 8px 6px 8px; row-gap:2px; }
+body.cs-hap #workspaceView .composer-footer > .menu-anchor { order:0; }
+body.cs-hap #workspaceView .composer > #engineStrip { order:1; }
+body.cs-hap #workspaceView .composer textarea { order:2; }
+body.cs-hap #workspaceView .composer-footer > .composer-actions { order:3; }
+body.cs-hap #workspaceView .composer > .composer-meta { order:4; flex:1 0 100%; display:flex; align-items:center; gap:6px; padding:2px 6px 0 8px; min-width:0; }
+body.cs-hap #workspaceView .composer-meta-spacer { flex:1; }
+body.cs-hap #workspaceView .composer-meta .model-anchor,
+body.cs-hap #workspaceView .composer-meta .tuning-anchor { min-width:0; }
+body.cs-hap #workspaceView .composer-meta :is(.model-button,.run-tuning-button) { height:26px; font-size:11.5px; max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* Small, quiet + button at the far left. */
+body.cs-hap #workspaceView #toolMenuButton { width:30px; height:30px; padding:0; display:grid; place-items:center; border-radius:50%; border:1px solid var(--line); background:transparent; color:var(--muted); font-size:12px; transition:background .15s ease,color .15s ease,transform .15s ease; }
+body.cs-hap #workspaceView #toolMenuButton:hover,
+body.cs-hap #workspaceView #toolMenuButton[aria-expanded="true"] { background:var(--panel-3); color:var(--text); }
+body.cs-hap #workspaceView #toolMenuButton[aria-expanded="true"] i { transform:rotate(45deg); }
+body.cs-hap #workspaceView #toolMenuButton i { transition:transform .15s ease; }
+
+/* Approval as text in the lower row (no icon). */
+body.cs-hap #workspaceView .composer-meta #approvalButton { display:inline-flex; align-items:center; gap:5px; height:26px; padding:0 8px; border-radius:7px; color:var(--muted); font-size:11.5px; }
+body.cs-hap #workspaceView .composer-meta #approvalButton:hover { background:var(--panel-3); color:var(--text); }
+body.cs-hap #workspaceView .composer-meta #approvalButton > .fa-shield-halved { display:none; }
+body.cs-hap #workspaceView .composer-meta #approvalLabel { display:inline; }
+body.cs-hap #workspaceView .composer-meta #approvalButton .fa-chevron-down { display:inline; font-size:9px; }
+body.cs-hap #workspaceView .composer-meta .approval-anchor { position:relative; }
+
+/* Active logo: ring with a gap and room on both sides so neighbours stay visible. */
+body.cs-hap #workspaceView #engineStrip .engine-chip.active { box-shadow:none; outline:2px solid var(--accent); outline-offset:1px; margin-left:3px; margin-right:12px; }
+body.cs-hap #workspaceView #engineStrip .engine-chip.active:first-child { margin-left:3px; }
+
+/* Send icon for every skin. */
+#sendButton { display:grid; place-items:center; }
+#sendButton .send-icon { width:17px; height:17px; }
+body.cs-hap #workspaceView .send-button { width:40px; height:40px; }

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, session, Tray, Menu } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, session, Tray, Menu, globalShortcut, Notification, screen, nativeTheme } = require("electron");
 const { spawn } = require("node:child_process");
 const fs = require("node:fs/promises");
 const path = require("node:path");
@@ -8,7 +8,7 @@ const { autoUpdater } = require("electron-updater");
 const { createAppUpdates } = require("./app-updates");
 const { normalizeAgentId, resolveAgent } = require("../src/agent-profiles");
 const { readCodexAccountUsage, readCodexModels, startCodexAppServerRun } = require("./codex-app-server");
-const { normalizeCodexUsage, normalizeCursorUsage } = require("./provider-usage");
+const { normalizeClaudeUsage, normalizeCodexUsage, normalizeCursorUsage } = require("./provider-usage");
 const { MobileBridge } = require("./mobile-bridge");
 const { ChatGptAccountManager, ChatGptAccountStore, codexChatGptPlanArgs } = require("./chatgpt-accounts");
 const { createCloudflareClient } = require("./cloudflare");
@@ -17,6 +17,8 @@ const { TaskQueueStore } = require("./task-queue");
 const { McpIntegrationManager } = require("./mcp-integration");
 const { guardProcess } = require("./process-guard");
 const { registerWorkbench } = require("./workbench-ipc");
+const { resolveAutoApproval } = require("./approval-auto");
+const globalEngineUpdater = require("./global-engine-updater");
 const { withProviderEnv } = require("./provider-environment");
 const { assertOpenCodeModelAvailable, createOpenCodeDiagnostics } = require("./opencode-diagnostics");
 const { SecurityCenter, assessCommand, detectPromptInjection, redactSensitive, securityPromptDirectives } = require("./security-center");
@@ -76,6 +78,11 @@ const ENGINE_COMMANDS = {
 const activeRuns = new Map();
 const activeTerminals = new Map();
 const parallelBatches = new Map();
+const officeBatches = new Map();
+const officeMerge = require("./office-merge");
+const { EngineRuntime } = require("./engine-runtime");
+const { ComputerControlBroker } = require("./computer-control");
+const { sanitizeSkills, syncSkillFiles, skillDirectives } = require("./skills");
 const { ComparisonWorkspaces } = require("./comparison-workspaces");
 const comparisonWorkspaces = new ComparisonWorkspaces({
   batches: parallelBatches,
@@ -83,7 +90,24 @@ const comparisonWorkspaces = new ComparisonWorkspaces({
   trustWorkspace: (root) => createSecurityCenter().trustWorkspace(root)
 });
 const MAX_COMPARISON_VARIANTS = 64;
-const modelCache = new Map();
+// Model lists expire so new models show up without restarting TaxCLI.
+const MODEL_CACHE_TTL_MS = 15 * 60 * 1000;
+const modelCache = (() => {
+  const entries = new Map();
+  const fresh = (key) => {
+    const entry = entries.get(key);
+    if (entry && Date.now() - entry.at < MODEL_CACHE_TTL_MS) return entry;
+    entries.delete(key);
+    return null;
+  };
+  return {
+    has: (key) => Boolean(fresh(key)),
+    get: (key) => fresh(key)?.value,
+    set: (key, value) => { entries.set(key, { value, at: Date.now() }); },
+    delete: (key) => entries.delete(key),
+    clear: () => entries.clear()
+  };
+})();
 const modelRequests = new Map();
 const conversationWriteQueues = new Map();
 const cloudflareClient = createCloudflareClient();
@@ -189,7 +213,8 @@ function createTaskQueueStore() {
 
 function createMcpIntegrationManager() {
   if (!mcpIntegrationManager) mcpIntegrationManager = new McpIntegrationManager({
-    onAudit: (type, details) => createSecurityCenter().audit(type, details)
+    onAudit: (type, details) => createSecurityCenter().audit(type, details),
+    dataRoot: app.getPath("userData")
   });
   return mcpIntegrationManager;
 }
@@ -300,6 +325,152 @@ function respondToAgentApproval(payload) {
   }
   return accepted;
 }
+
+let engineRuntimeInstance = null;
+function engineRuntime() {
+  if (!engineRuntimeInstance) {
+    // Large binaries belong in Local AppData, not the roaming profile.
+    const base = process.env.LOCALAPPDATA || app.getPath("userData");
+    engineRuntimeInstance = new EngineRuntime({
+      root: path.join(base, "TaxCLI", "engines"),
+      onProgress: (progress) => {
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) win.webContents.send("engine-runtime:progress", progress);
+        }
+      }
+    });
+  }
+  return engineRuntimeInstance;
+}
+
+// ── Computer control (built-in MCP server + authorization broker) ─────────
+let computerControlInstance = null;
+const pendingComputerApprovals = new Map();
+const COMPUTER_CONTROL_ENGINES = new Set(["codex", "claude", "opencode", "nvidia"]);
+const COMPUTER_KILL_SHORTCUTS = ["Control+Alt+Escape", "Control+Alt+Shift+X"];
+let computerKillShortcut = "";
+
+function computerControlScriptPath() {
+  // PowerShell cannot read inside app.asar; the script ships unpacked.
+  return path.join(__dirname, "computer-control", "taxcli-computer-mcp.ps1").replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
+}
+
+function broadcastComputerStatus(status) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send("computer:status", status);
+  }
+}
+
+function computerControl() {
+  if (!computerControlInstance) {
+    computerControlInstance = new ComputerControlBroker({
+      dataRoot: path.join(app.getPath("userData"), "computer-control"),
+      scriptPath: computerControlScriptPath(),
+      powershellPath: path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe"),
+      requestApproval: requestComputerApproval,
+      onAudit: (type, details) => createSecurityCenter().audit(type, details).catch(() => {}),
+      onChange: (status) => {
+        syncComputerKillShortcut(status);
+        broadcastComputerStatus(status);
+      }
+    });
+  }
+  return computerControlInstance;
+}
+
+function syncComputerKillShortcut(status = computerControl().status()) {
+  if (!app.isReady()) return;
+  if (status.enabled && !computerKillShortcut) {
+    for (const accelerator of COMPUTER_KILL_SHORTCUTS) {
+      try {
+        if (globalShortcut.register(accelerator, () => {
+          computerControl().emergencyStop("kısayol");
+          for (const [id, pending] of pendingComputerApprovals) finishComputerApproval(id, false);
+          new Notification({ title: "TaxCLI", body: "Bilgisayar kontrolü durduruldu. Ayarlardan yeniden başlatabilirsin." }).show();
+        })) { computerKillShortcut = accelerator; break; }
+      } catch { /* try the next accelerator */ }
+    }
+  } else if (!status.enabled && computerKillShortcut) {
+    globalShortcut.unregister(computerKillShortcut);
+    computerKillShortcut = "";
+  }
+}
+
+function finishComputerApproval(id, allowed) {
+  const pending = pendingComputerApprovals.get(id);
+  if (!pending) return;
+  pendingComputerApprovals.delete(id);
+  pending.resolve(allowed === true);
+  if (!pending.win.isDestroyed()) pending.win.close();
+}
+
+function requestComputerApproval(request) {
+  return new Promise((resolve) => {
+    const id = crypto.randomUUID();
+    const { workArea } = screen.getPrimaryDisplay();
+    const width = 440;
+    const height = 236;
+    // A small always-on-top card instead of the main window: closing it hands
+    // focus back to the window the agent is working in.
+    const win = new BrowserWindow({
+      width, height,
+      x: Math.round(workArea.x + workArea.width - width - 24),
+      y: Math.round(workArea.y + workArea.height - height - 24),
+      frame: false, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
+      alwaysOnTop: true, skipTaskbar: false, show: false, title: "TaxCLI onayı", icon: APP_ICON,
+      backgroundColor: nativeTheme.shouldUseDarkColors ? "#151a21" : "#ffffff",
+      webPreferences: { preload: path.join(__dirname, "computer-approval-preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true }
+    });
+    win.setAlwaysOnTop(true, "screen-saver");
+    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+    win.webContents.on("will-navigate", (event) => event.preventDefault());
+    pendingComputerApprovals.set(id, { resolve, win, request, webContentsId: win.webContents.id });
+    win.on("closed", () => finishComputerApproval(id, false));
+    win.once("ready-to-show", () => { if (!win.isDestroyed()) { win.show(); win.flashFrame(true); } });
+    win.loadFile(path.join(__dirname, "computer-approval.html")).catch(() => finishComputerApproval(id, false));
+  });
+}
+
+function computerApprovalFor(event) {
+  return [...pendingComputerApprovals.entries()].find(([, pending]) => pending.webContentsId === event.sender.id) || null;
+}
+
+ipcMain.handle("computer-approval:get", (event) => {
+  const entry = computerApprovalFor(event);
+  if (!entry) return null;
+  const { tool, summary, foreground, capability } = entry[1].request;
+  return { tool, summary, foreground, capability, timeoutMs: 60000 };
+});
+ipcMain.handle("computer-approval:decide", (event, choice) => {
+  const entry = computerApprovalFor(event);
+  if (!entry) return false;
+  if (choice === "stop") {
+    computerControl().emergencyStop("onay penceresi");
+    for (const [id] of pendingComputerApprovals) finishComputerApproval(id, false);
+    return true;
+  }
+  finishComputerApproval(entry[0], choice === "allow");
+  return true;
+});
+ipcMain.handle("computer:status", async () => {
+  await computerControl().load();
+  return { ...computerControl().status(), killShortcut: computerKillShortcut || COMPUTER_KILL_SHORTCUTS[0] };
+});
+ipcMain.handle("computer:update", async (_event, payload) => {
+  const status = await computerControl().update({
+    enabled: payload?.enabled,
+    requireApproval: payload?.requireApproval,
+    capabilities: payload?.capabilities && typeof payload.capabilities === "object" ? payload.capabilities : undefined,
+    resume: payload?.resume === true
+  });
+  if (status.enabled) await computerControl().start();
+  return { ...computerControl().status(), killShortcut: computerKillShortcut || COMPUTER_KILL_SHORTCUTS[0] };
+});
+ipcMain.handle("computer:stop", async () => {
+  computerControl().emergencyStop("ayarlar");
+  for (const [id] of pendingComputerApprovals) finishComputerApproval(id, false);
+  return computerControl().status();
+});
 
 function sendUpdateEvent(type, payload = {}) {
   for (const win of BrowserWindow.getAllWindows()) {
@@ -809,6 +980,15 @@ async function resolveCopilotInvocation() {
 }
 
 async function resolveEngineInvocation(engineId) {
+  if (!ENGINE_COMMANDS[engineId]) return null;
+  // Engines TaxCLI installed itself (pinned, verified) win over global installs.
+  const managed = engineRuntime().resolve(engineId);
+  if (managed) return managed;
+  return resolveGlobalInvocation(engineId);
+}
+
+/** The user's own (global) install of an engine, ignoring TaxCLI's managed copy. */
+async function resolveGlobalInvocation(engineId) {
   const engine = ENGINE_COMMANDS[engineId];
   if (!engine) return null;
   if (engineId === "cursor") {
@@ -1336,6 +1516,16 @@ async function startEngineInstall(engineId) {
   const existingIsCursorIde = engineId === "cursor" && existing?.resolvedCommand === "cursor";
   if (existing && !existingIsCursorIde) return { installed: true, message: "CLI zaten kurulu. Giriş yapabilirsiniz." };
 
+  // Preferred path: TaxCLI downloads the official build into its own folder in the
+  // background (pinned version, verified hash). No terminal, global npm or WinGet.
+  if (engineRuntime().supports(engineId)) {
+    const label = EngineRuntime.sources[engineId === "nvidia" ? "opencode" : engineId].label;
+    engineRuntime().install(engineId).then(() => {
+      createSecurityCenter().audit("engine.managed-install", { engineId }).catch(() => {});
+    }).catch(() => { /* progress events already carry the error to the UI */ });
+    return { pending: true, managed: true, message: `${label} TaxCLI içine indiriliyor. Bitince yalnızca giriş yapman yeterli.` };
+  }
+
   if (engineId === "cursor") {
     await shell.openExternal(ENGINE_INSTALL_DOCS.cursor);
     return { pending: false, docsOpened: true, message: "Güvenlik için uzaktan script otomatik çalıştırılmadı. Resmî Cursor kurulum sayfası açıldı." };
@@ -1589,6 +1779,9 @@ async function detectEngineStatuses() {
       command: invocation?.resolvedCommand || engine.command,
       accountLabel: engine.accountLabel,
       installable: true,
+      managed: Boolean(invocation?.managed),
+      managedVersion: invocation?.managed ? invocation.version || "" : "",
+      managedSupported: engineRuntime().supports(id),
       loginMode: id === "nvidia" ? "api-key" : id === "gemini" ? "hybrid" : "cli"
     };
   }));
@@ -1672,6 +1865,7 @@ const CLAUDE_MODEL_CATALOG = Object.freeze([
   { id: "sonnet", label: "Sonnet · hesabındaki en güncel sürüm" },
   { id: "haiku", label: "Haiku · hesabındaki en güncel sürüm" },
   { id: "fable", label: "Fable · erişim varsa" },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2" },
   { id: "claude-fable-5-1", label: "Claude Fable 5.1" },
   { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
   { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
@@ -1925,7 +2119,7 @@ async function listEngineModels(engineId) {
       return readCodexModels({ invocation, env: enrichedEnv() });
     }
     if (engineId === "claude") {
-      const models = CLAUDE_MODEL_CATALOG.map((model) => ({ ...model }));
+      const models = await listClaudeModels();
       modelCache.set(cacheKey, models);
       return models;
     }
@@ -1982,8 +2176,81 @@ async function listEngineModels(engineId) {
 }
 ipcMain.handle("models:list", async (_event, engineId) => listEngineModels(engineId));
 
+// ── Remote MCP plugins (Figma, Notion, Slack, Supabase, Vercel) ─────────
+const mcpMarketplaceCatalog = require("../src/mcp-marketplace").catalog;
+
+function remotePlugin(id) {
+  const item = mcpMarketplaceCatalog.find((entry) => entry.id === String(id || "") && entry.remote);
+  if (!item) throw new Error("Bilinmeyen eklenti.");
+  return item;
+}
+
+function mcpRemoteTokenBase(url) {
+  // mcp-remote stores OAuth state as ~/.mcp-auth/mcp-remote-v1/<md5(server url)>_*.
+  const hash = crypto.createHash("md5").update(url).digest("hex");
+  return path.join(process.env.MCP_REMOTE_CONFIG_DIR || path.join(os.homedir(), ".mcp-auth"), "mcp-remote-v1", hash);
+}
+
+function slackClientPath() {
+  return path.join(app.getPath("userData"), "mcp-oauth", "slack.json");
+}
+
+async function remotePluginStatus() {
+  const entries = await Promise.all(mcpMarketplaceCatalog.filter((item) => item.remote).map(async (item) => [item.id, await pathExists(`${mcpRemoteTokenBase(item.remote.url)}_tokens.json`)]));
+  return Object.fromEntries(entries);
+}
+
+ipcMain.handle("plugins:remote-info", async (_event, id) => {
+  const item = remotePlugin(id);
+  return {
+    id: item.id,
+    url: item.remote.url,
+    connected: await pathExists(`${mcpRemoteTokenBase(item.remote.url)}_tokens.json`),
+    staticClient: Boolean(item.remote.staticClient),
+    clientConfigured: item.remote.staticClient ? await pathExists(slackClientPath()) : true,
+    callbackUrl: item.remote.callbackUrl || "",
+    npx: Boolean(await resolveCommand("npx"))
+  };
+});
+
+ipcMain.handle("plugins:slack-client", async (_event, payload) => {
+  const clientId = String(payload?.clientId || "").trim();
+  const clientSecret = String(payload?.clientSecret || "").trim();
+  if (!/^[0-9]+\.[0-9]+$/.test(clientId)) throw new Error("Slack Client ID biçimi geçersiz (örn. 1234567890.1234567890).");
+  if (!/^[a-f0-9]{20,64}$/i.test(clientSecret)) throw new Error("Slack Client Secret geçersiz görünüyor.");
+  await fs.mkdir(path.dirname(slackClientPath()), { recursive: true });
+  // mcp-remote must read this file itself; it stays inside the per-user profile.
+  await fs.writeFile(slackClientPath(), JSON.stringify({ client_id: clientId, client_secret: clientSecret }), { mode: 0o600 });
+  await createSecurityCenter().audit("plugin.slack-client", { configured: true }).catch(() => {});
+  return true;
+});
+
+ipcMain.handle("plugins:remote-login", async (_event, id) => {
+  const item = remotePlugin(id);
+  if (item.remote.staticClient && !(await pathExists(slackClientPath()))) throw new Error("Önce Slack uygulamanın Client ID ve Client Secret bilgilerini kaydet.");
+  const npx = await resolveCommand("npx");
+  if (!npx) throw new Error("Bu eklenti Node.js (npx) gerektirir. nodejs.org adresinden Node.js LTS kurup tekrar dene.");
+  const args = item.server.args.map((arg) => String(arg).replaceAll("${taxcliData}", app.getPath("userData")));
+  const versionIndex = args.findIndex((arg) => arg.startsWith("mcp-remote@"));
+  // mcp-remote-client runs the same OAuth flow once and caches the token for later agent runs.
+  launchInteractiveTerminal(npx, ["-y", "-p", args[versionIndex], "mcp-remote-client", ...args.slice(versionIndex + 1)], `${item.name} girişi`);
+  await createSecurityCenter().audit("plugin.remote-login", { plugin: item.id }).catch(() => {});
+  return { pending: true, message: `${item.name} girişi tarayıcıda açılacak. İzin verdikten sonra terminali kapatıp durumu yenile.` };
+});
+
+ipcMain.handle("plugins:remote-disconnect", async (_event, id) => {
+  const item = remotePlugin(id);
+  const base = mcpRemoteTokenBase(item.remote.url);
+  for (const suffix of ["_tokens.json", "_client_info.json", "_code_verifier.txt", "_discovery.json"]) {
+    await fs.rm(`${base}${suffix}`, { force: true }).catch(() => {});
+  }
+  if (item.remote.staticClient) await fs.rm(slackClientPath(), { force: true }).catch(() => {});
+  await createSecurityCenter().audit("plugin.remote-disconnect", { plugin: item.id }).catch(() => {});
+  return true;
+});
+
 ipcMain.handle("plugins:status", async () => {
-  const status = { github: false, nvidia: false, cloudflare: false };
+  const status = { github: false, nvidia: false, cloudflare: false, ...(await remotePluginStatus().catch(() => ({}))) };
   const gh = await resolveCommand("gh");
   if (gh) status.github = (await captureCommand(gh, ["auth", "status"], 10000).catch(() => ({ code: 1 }))).code === 0;
   const keys = await readProviderKeys();
@@ -2028,6 +2295,95 @@ ipcMain.handle("plugin:login", async (_event, pluginId) => {
 });
 
 ipcMain.handle("engine:install", async (_event, engineId) => startEngineInstall(String(engineId || "")));
+ipcMain.handle("engine-runtime:status", async () => ({ root: engineRuntime().root, engines: engineRuntime().status() }));
+// Keeps TaxCLI-installed CLIs current so new models appear; skipped while agents run.
+let engineUpdateCheck = null;
+function updateManagedEngines() {
+  if (engineUpdateCheck) return engineUpdateCheck;
+  engineUpdateCheck = engineRuntime().updateInstalled({ isBusy: () => activeRuns.size > 0 })
+    .then((results) => {
+      if (results.some((item) => item.updated)) modelCache.clear();
+      return results;
+    })
+    .finally(() => { engineUpdateCheck = null; });
+  return engineUpdateCheck;
+}
+ipcMain.handle("engine-runtime:check-updates", async () => {
+  modelCache.clear();
+  const [managed, global] = await Promise.all([
+    updateManagedEngines().catch((error) => [{ id: "taxcli", error: error.message }]),
+    updateGlobalEngines({ force: false }).catch((error) => [{ id: "global", error: error.message }])
+  ]);
+  return [...managed, ...global.map((item) => ({ ...item, global: true }))];
+});
+
+// Global (user-installed) CLIs are updated through their official channel when the
+// user keeps "CLI'ları otomatik güncelle" on; the renderer reports that setting here.
+let globalEngineAutoUpdate = false;
+let globalEngineUpdateRun = null;
+function globalUpdateStatePath() {
+  return path.join(app.getPath("userData"), "global-engine-updates.json");
+}
+function readGlobalUpdateState() {
+  try { return JSON.parse(require("node:fs").readFileSync(globalUpdateStatePath(), "utf8")) || {}; } catch { return {}; }
+}
+function updateGlobalEngines({ force = false } = {}) {
+  if (globalEngineUpdateRun) return globalEngineUpdateRun;
+  const state = readGlobalUpdateState();
+  globalEngineUpdateRun = (async () => {
+    const npm = await resolveCommand("npm").catch(() => null);
+    const winget = process.platform === "win32" ? await resolveCommand("winget").catch(() => null) : null;
+    const results = await globalEngineUpdater.updateGlobalEngines({
+      resolveGlobal: resolveGlobalInvocation,
+      npm,
+      winget,
+      run: (invocation, args, timeoutMs) => captureCommand(invocation, args, timeoutMs),
+      latestNpmVersion: async (pkg) => {
+        const response = await fetch(`https://registry.npmjs.org/${pkg.replace("/", "%2F")}/latest`, { signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error(`npm kayıt sunucusu HTTP ${response.status}`);
+        return String((await response.json())?.version || "");
+      },
+      lastSelfUpdate: (id) => Number(state[id]) || 0,
+      markSelfUpdate: (id) => {
+        state[id] = Date.now();
+        try { require("node:fs").writeFileSync(globalUpdateStatePath(), JSON.stringify(state)); } catch { /* best effort */ }
+      },
+      isBusy: () => activeRuns.size > 0
+    }, { force });
+    if (results.some((item) => item.updated)) {
+      modelCache.clear();
+      for (const item of results.filter((entry) => entry.updated)) {
+        for (const win of BrowserWindow.getAllWindows()) {
+          if (!win.isDestroyed()) win.webContents.send("engine-runtime:progress", { id: item.id, phase: "done", percent: 100, version: item.version, error: "", update: true, global: true });
+        }
+      }
+    }
+    return results;
+  })().finally(() => { globalEngineUpdateRun = null; });
+  return globalEngineUpdateRun;
+}
+ipcMain.handle("engine-global:set-auto", async (_event, enabled) => {
+  globalEngineAutoUpdate = Boolean(enabled);
+  return globalEngineAutoUpdate;
+});
+ipcMain.handle("engine-runtime:install-missing", async (_event, payload) => {
+  const requested = Array.isArray(payload?.engines) ? payload.engines.map(String) : Object.keys(ENGINE_COMMANDS);
+  const started = [];
+  for (const engineId of requested) {
+    if (!ENGINE_COMMANDS[engineId] || !engineRuntime().supports(engineId)) continue;
+    if (await resolveEngineInvocation(engineId)) continue;
+    const id = engineId === "nvidia" ? "opencode" : engineId;
+    if (started.includes(id)) continue;
+    started.push(id);
+    // One at a time keeps bandwidth and disk usage predictable on first launch.
+    await engineRuntime().install(id).catch(() => {});
+  }
+  return { started, engines: engineRuntime().status() };
+});
+ipcMain.handle("engine-runtime:remove", async (_event, engineId) => {
+  if (activeRuns.size) throw new Error("Ajan çalışırken motor kaldırılamaz.");
+  return engineRuntime().remove(String(engineId || ""));
+});
 
 ipcMain.handle("engine:login", async (_event, engineId) => {
   const engine = ENGINE_COMMANDS[engineId];
@@ -2037,6 +2393,7 @@ ipcMain.handle("engine:login", async (_event, engineId) => {
   // Copilot: install CLI first (not on PATH by default) then ensure GitHub auth.
   if (engineId === "copilot") {
     let invocation = await resolveEngineInvocation("copilot");
+    if (!invocation && engineRuntime().supports("copilot")) return startEngineInstall("copilot");
     if (!invocation) {
       const winget = await resolveCommand("winget");
       if (winget) {
@@ -2111,6 +2468,74 @@ ipcMain.handle("window:maximize", (event) => {
   else win.maximize();
 });
 ipcMain.handle("window:close", (event) => BrowserWindow.fromWebContents(event.sender)?.close());
+// "Open in" targets for projects and conversations. Editors are resolved from PATH
+// and the usual per-user install folders; nothing is installed or downloaded.
+const OPEN_IN_EDITORS = Object.freeze({
+  vscode: { label: "VS Code", commands: ["code"], dirs: [["Programs", "Microsoft VS Code", "bin"]] },
+  cursor: { label: "Cursor", commands: ["cursor"], dirs: [["Programs", "cursor", "resources", "app", "bin"], ["Programs", "Cursor", "resources", "app", "bin"]] },
+  windsurf: { label: "Windsurf", commands: ["windsurf"], dirs: [["Programs", "Windsurf", "bin"]] },
+  zed: { label: "Zed", commands: ["zed"], dirs: [["Programs", "Zed", "bin"]] }
+});
+
+async function resolveEditor(id) {
+  const editor = OPEN_IN_EDITORS[id];
+  if (!editor) return null;
+  for (const command of editor.commands) {
+    const found = await resolveCommand(command);
+    // The Cursor Agent CLI is not the editor.
+    if (found && !(id === "cursor" && /cursor-agent/i.test(String(found.prefix?.at(-1) || found.command)))) return found;
+    for (const parts of editor.dirs) {
+      for (const name of [`${command}.cmd`, `${command}.exe`]) {
+        const candidate = path.join(process.env.LOCALAPPDATA || "", ...parts, name);
+        if (await pathExists(candidate)) {
+          return candidate.endsWith(".cmd")
+            ? { command: process.env.ComSpec || "cmd.exe", prefix: ["/d", "/s", "/c", candidate], kind: "cmd-script" }
+            : { command: candidate, prefix: [], kind: "binary" };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+ipcMain.handle("project:editors", async () => {
+  const entries = await Promise.all(Object.entries(OPEN_IN_EDITORS).map(async ([id, editor]) => ({ id, label: editor.label, available: Boolean(await resolveEditor(id)) })));
+  return entries;
+});
+
+ipcMain.handle("project:open-in", async (_event, payload) => {
+  const target = String(payload?.target || "");
+  const projectPath = path.resolve(String(payload?.projectPath || ""));
+  const stats = await fs.stat(projectPath).catch(() => null);
+  if (!payload?.projectPath || !stats?.isDirectory()) throw new Error("Proje klasörü bulunamadı.");
+  if (target === "explorer") {
+    const error = await shell.openPath(projectPath);
+    if (error) throw new Error(error);
+    return true;
+  }
+  const invocation = await resolveEditor(target);
+  if (!invocation) throw new Error(`${OPEN_IN_EDITORS[target]?.label || "Editör"} bu bilgisayarda bulunamadı.`);
+  // cmd.exe still expands these characters inside quotes.
+  if (invocation.kind === "cmd-script" && /[%!^"]/.test(projectPath)) throw new Error("Bu klasör yolu güvenli biçimde editöre aktarılamıyor.");
+  const child = spawn(invocation.command, [...invocation.prefix, projectPath], { cwd: projectPath, detached: true, stdio: "ignore", windowsHide: true, env: enrichedEnv() });
+  child.on("error", () => {});
+  child.unref();
+  return true;
+});
+
+ipcMain.handle("app:quit", () => {
+  // Explicit quit from the profile menu bypasses "minimize to tray".
+  isQuitting = true;
+  for (const child of activeRuns.values()) {
+    try {
+      if (typeof child.stop === "function") child.stop();
+      else if (process.platform === "win32") spawn("taskkill.exe", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true });
+      else child.kill("SIGTERM");
+    } catch { /* quitting anyway */ }
+  }
+  setImmediate(() => app.quit());
+  return true;
+});
 ipcMain.handle("settings:apply", (_event, payload) => {
   configureTray(payload?.trayIcon !== false);
   return { trayIcon: trayEnabled };
@@ -2167,8 +2592,62 @@ ipcMain.handle("security:audit-record", async (_event, payload) => {
 });
 ipcMain.handle("security:assess-command", async (_event, command) => assessCommand(String(command || "")));
 
+// Claude Code keeps its Claude.ai OAuth session in ~/.claude/.credentials.json (Windows/Linux).
+// The token is only sent to Anthropic's own API and never leaves the main process otherwise.
+async function readClaudeCredentials() {
+  const configDir = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
+  try { return JSON.parse(await fs.readFile(path.join(configDir, ".credentials.json"), "utf8")); } catch { return null; }
+}
+
+// Live model list for the signed-in Claude account (or ANTHROPIC_API_KEY); the
+// built-in catalog is only a fallback. Aliases stay first: they always resolve to
+// the newest model of each family.
+async function listClaudeModels() {
+  const aliases = CLAUDE_MODEL_CATALOG.filter((model) => !model.id.startsWith("claude-"));
+  const credentials = await readClaudeCredentials();
+  const token = credentials?.claudeAiOauth?.accessToken;
+  const apiKey = process.env.ANTHROPIC_API_KEY || "";
+  if (!token && !apiKey) return CLAUDE_MODEL_CATALOG.map((model) => ({ ...model }));
+  try {
+    const headers = { "anthropic-version": "2023-06-01", Accept: "application/json" };
+    if (token) Object.assign(headers, { Authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20" });
+    else headers["x-api-key"] = apiKey;
+    const response = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers, signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const live = (await response.json())?.data || [];
+    const models = live
+      .filter((item) => /^claude-[a-z0-9-]+$/i.test(String(item?.id || "")))
+      .map((item) => ({ id: item.id, label: String(item.display_name || item.id) }));
+    if (!models.length) throw new Error("boş liste");
+    return [...aliases.map((model) => ({ ...model })), ...models];
+  } catch {
+    return CLAUDE_MODEL_CATALOG.map((model) => ({ ...model }));
+  }
+}
+
+async function readClaudeUsage() {
+  const invocation = await resolveEngineInvocation("claude").catch(() => null);
+  const credentials = await readClaudeCredentials();
+  const token = credentials?.claudeAiOauth?.accessToken;
+  if (!token) return normalizeClaudeUsage({ installed: Boolean(invocation), credentials });
+  const expiresAt = Number(credentials.claudeAiOauth.expiresAt);
+  if (Number.isFinite(expiresAt) && expiresAt < Date.now()) {
+    return normalizeClaudeUsage({ installed: Boolean(invocation), credentials, error: "Claude oturumunun süresi dolmuş. Claude Code’u bir kez açınca yenilenir." });
+  }
+  try {
+    const response = await fetch("https://api.anthropic.com/api/oauth/usage", {
+      headers: { Authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20", Accept: "application/json" },
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error(response.status === 401 ? "Claude oturumu geçersiz; Claude Code’da yeniden giriş yapın." : `Claude limitleri alınamadı (HTTP ${response.status}).`);
+    return normalizeClaudeUsage({ installed: Boolean(invocation), credentials, usage: await response.json() });
+  } catch (error) {
+    return normalizeClaudeUsage({ installed: Boolean(invocation), credentials, error: error.name === "TimeoutError" ? "Claude limit isteği zaman aşımına uğradı." : error.message });
+  }
+}
+
 ipcMain.handle("usage:providers", async () => {
-  const [codex, cursor] = await Promise.all([
+  const [codex, cursor, claude] = await Promise.all([
     (async () => {
       const invocation = await resolveEngineInvocation("codex");
       if (!invocation) {
@@ -2194,9 +2673,10 @@ ipcMain.handle("usage:providers", async () => {
         captureCommand(invocation, ["about", "--format", "json"], 15000).catch(() => ({ stdout: "" }))
       ]);
       return normalizeCursorUsage({ installed: true, statusOutput: status.stdout, aboutOutput: about.stdout });
-    })()
+    })(),
+    readClaudeUsage().catch((error) => normalizeClaudeUsage({ error: error.message }))
   ]);
-  return { checkedAt: Date.now(), codex, cursor };
+  return { checkedAt: Date.now(), codex, cursor, claude };
 });
 ipcMain.handle("mobile:status", async () => createMobileBridge().status());
 ipcMain.handle("mobile:start", async (_event, context) => {
@@ -2349,6 +2829,35 @@ function isPathInside(parentPath, childPath) {
   return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
 }
 
+const PROMPT_BRIEF_DIR = path.join(".taxcli", "briefs");
+
+async function writePromptBrief(projectPath, content) {
+  const directory = path.join(projectPath, PROMPT_BRIEF_DIR);
+  // A cloned repository could ship .taxcli or .taxcli/briefs as a link (symlink or
+  // junction) pointing elsewhere; never write or sweep through one.
+  for (const segment of [path.join(projectPath, ".taxcli"), directory]) {
+    const info = await fs.lstat(segment).catch(() => null);
+    if (info && (info.isSymbolicLink() || !info.isDirectory())) throw new Error(".taxcli/briefs klasörü sembolik bağlantı veya dosya olamaz.");
+  }
+  await fs.mkdir(directory, { recursive: true });
+  const realDirectory = await fs.realpath(directory);
+  if (!isPathInside(await fs.realpath(projectPath), realDirectory)) throw new Error("Brief klasörü proje dışına çıkıyor.");
+  // Sweep briefs left behind by crashed runs (only TaxCLI's own file names).
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  for (const name of await fs.readdir(directory).catch(() => [])) {
+    if (!/^brief-[0-9a-f-]{36}\.md$/.test(name)) continue;
+    const stats = await fs.lstat(path.join(directory, name)).catch(() => null);
+    if (stats?.isFile() && stats.mtimeMs < cutoff) await fs.rm(path.join(directory, name), { force: true }).catch(() => {});
+  }
+  const target = path.join(directory, `brief-${crypto.randomUUID()}.md`);
+  await fs.writeFile(target, content, { encoding: "utf8", flag: "wx" });
+  return target;
+}
+
+function removePromptBrief(briefPath) {
+  if (briefPath) fs.rm(briefPath, { force: true }).catch(() => {});
+}
+
 async function safeProjectCopyFilter(source) {
   const inventory = await walkProject(source);
   const allowedFiles = new Set(inventory.files.map((file) => String(file.path).replaceAll("\\", "/")));
@@ -2423,6 +2932,8 @@ ipcMain.handle("office:prepare", async (_event, payload) => {
 
   const copyFilter = await safeProjectCopyFilter(source);
   const variants = [];
+  // Baseline hashes let TaxCLI merge disjoint worker edits deterministically later.
+  const baseline = await officeMerge.hashTree(source);
   try {
     for (const [index, worker] of workers.entries()) {
       const destination = path.join(batchRoot, `${String(index + 1).padStart(2, "0")}-${worker.workerId}`);
@@ -2440,7 +2951,46 @@ ipcMain.handle("office:prepare", async (_event, payload) => {
     await fs.rm(batchRoot, { recursive: true, force: true }).catch(() => {});
     throw new Error(`Ofis çalışma kopyaları hazırlanamadı: ${error.message}`);
   }
+  officeBatches.set(batchId, { source, root: batchRoot, baseline, workspaces: new Map(variants.map((item) => [item.workerId, item.projectPath])), merged: false });
   return { batchId, root: batchRoot, variants };
+});
+
+ipcMain.handle("office:merge", async (_event, payload) => {
+  const batch = officeBatches.get(String(payload?.batchId || ""));
+  if (!batch) throw new Error("Ofis çalışma grubu bulunamadı.");
+  if (batch.merged) throw new Error("Bu ofis grubunun sonuçları zaten birleştirildi.");
+  const readOnly = new Set((Array.isArray(payload?.readOnlyWorkers) ? payload.readOnlyWorkers : []).map(String));
+  const workers = [];
+  for (const [workerId, workspace] of batch.workspaces) {
+    const changes = officeMerge.diffTrees(batch.baseline, await officeMerge.hashTree(workspace).catch(() => batch.baseline));
+    workers.push({ workerId, workspace, readOnly: readOnly.has(workerId), changes });
+  }
+  const current = await officeMerge.hashTree(batch.source);
+  const plan = officeMerge.planMerge({ baseline: batch.baseline, current, workers });
+  const apply = payload?.apply === true;
+  let snapshotId = "";
+  let result = { applied: [], failed: [] };
+  if (apply && plan.apply.length) {
+    const snapshot = await createSnapshotManager().create(batch.source, { label: "AI Ofisi birleştirme öncesi", reason: "office-merge" });
+    snapshotId = snapshot?.id || "";
+    result = await officeMerge.applyMerge({ source: batch.source, workspaces: batch.workspaces, plan });
+    batch.merged = true;
+    await createSecurityCenter().audit("office.merge", { projectPath: batch.source, applied: result.applied.length, conflicts: plan.conflicts.length, snapshotId }).catch(() => {});
+  }
+  // Diff excerpts: conflicts get room for every side; applied files get a short preview.
+  const conflictDiffs = [];
+  for (const conflict of plan.conflicts.slice(0, 12)) {
+    for (const workerId of conflict.workers.slice(0, 4)) {
+      conflictDiffs.push({ path: conflict.path, workerId, diff: await officeMerge.diffExcerpt({ source: batch.source, workspace: batch.workspaces.get(workerId), relative: conflict.path, budget: 3500 }) });
+    }
+  }
+  const perWorker = workers.map((worker) => ({
+    workerId: worker.workerId,
+    readOnly: worker.readOnly,
+    files: worker.changes.slice(0, 60).map((change) => ({ path: change.path, kind: change.kind })),
+    total: worker.changes.length
+  }));
+  return { applied: apply ? result.applied : [], failed: result.failed, pending: apply ? [] : plan.apply, conflicts: plan.conflicts, conflictDiffs, perWorker, snapshotId };
 });
 
 ipcMain.handle("agent:start", async (event, payload) => {
@@ -2496,7 +3046,9 @@ ipcMain.handle("agent:start", async (event, payload) => {
   if (["opencode", "nvidia"].includes(engineId) && model) {
     assertOpenCodeModelAvailable(model, await listEngineModels(engineId));
   }
-  const requestedApprovalMode = ["ask", "auto_edit", "plan"].includes(payload.approvalMode) ? payload.approvalMode : "ask";
+  const requestedApprovalMode = payload.approvalMode === "auto"
+    ? resolveAutoApproval(routingPrompt)
+    : ["ask", "auto_edit", "plan"].includes(payload.approvalMode) ? payload.approvalMode : "ask";
   const agentResolution = resolveAgent(payload.agentId, routingPrompt, {
     plan: requestedApprovalMode === "plan",
     browser: Boolean(payload.browserSession),
@@ -2571,7 +3123,10 @@ ipcMain.handle("agent:start", async (event, payload) => {
   const knowledgeContext = workbench ? await workbench.knowledgeContext(recordProjectPath, effectiveKnowledgeIds) : "";
   let effectivePrompt = `${buildPromptWithHistory(prompt, history, engineId)}${imageContext}${knowledgeContext}`;
   const workspaceDirectives = [];
-  workspaceDirectives.push(`Aktif uzman agent: ${agentProfile.name}\n${agentProfile.systemPrompt}`);
+  // AI Office prompts carry their own role instructions; a second persona (e.g. the
+  // planner's "ask questions, wait for approval") made managers skip the JSON plan.
+  const officePhase = ["planning", "worker", "synthesis"].includes(payload.officePhase) ? payload.officePhase : "";
+  if (!officePhase) workspaceDirectives.push(`Aktif uzman agent: ${agentProfile.name}\n${agentProfile.systemPrompt}`);
   workspaceDirectives.push(...securityPromptDirectives());
   if (comparisonMode || replay) {
     workspaceDirectives.push(`Bu bir kör karşılaştırma koşusudur. Yalnızca atanmış çalışma alanında (${projectPath}) çalış; üst klasörü, kardeş varyant klasörlerini veya diğer modellerin çıktılarını okuma. Sonucunu yalnızca bu kopyadaki başlangıç dosyalarına ve kullanıcı görevine dayanarak üret.`);
@@ -2588,9 +3143,23 @@ ipcMain.handle("agent:start", async (event, payload) => {
   if (routingPolicy === "economy") workspaceDirectives.push("Auto politikası Tasarruf: yalnız gerekli bağlamı kullan, gereksiz açıklama ve tekrardan kaçın, yanıtı öz tut.");
   if (routingPolicy === "quality") workspaceDirectives.push("Auto politikası Kalite: önemli varsayımları ve riskleri doğrula; doğruluk hızdan ve kısalıktan önceliklidir.");
   if (rules) workspaceDirectives.push(`Kullanıcının her zaman uygulanan kuralları:\n${rules.slice(0, 8000)}`);
-  if (!allowMcp) workspaceDirectives.push("MCP sunucularını veya MCP araçlarını kullanma.");
+  // Computer control rides along only on runs that may act (never plan/read-only)
+  // and only on engines that accept a per-run MCP server without project files.
+  const computerServer = approvalMode !== "plan" && COMPUTER_CONTROL_ENGINES.has(engineId) && !(engineId === "claude" && invocation.kind === "cmd-script")
+    ? computerControl().mcpServer()
+    : null;
+  if (!allowMcp) workspaceDirectives.push(computerServer ? "taxcli_computer dışındaki MCP sunucularını veya MCP araçlarını kullanma." : "MCP sunucularını veya MCP araçlarını kullanma.");
   else if (mcpConfig) workspaceDirectives.push(`Kullanıcının MCP yapılandırma notu:\n${mcpConfig.slice(0, 4000)}`);
+  if (computerServer) workspaceDirectives.push("Bilgisayar kontrolü açık: masaüstünde işlem gerekiyorsa taxcli_computer araçlarını kullan. Önce screenshot al, koordinatları o görüntüye göre ver ve her adımdan sonra sonucu yeni bir ekran görüntüsüyle doğrula. Parola, ödeme veya kimlik bilgisi girme; bu adımları kullanıcıya bırak. TaxCLI'nin reddettiği bir eylemi başka yoldan zorlamaya çalışma.");
   if (skillsPaths) workspaceDirectives.push(`Kullanıcının Skills arama yolları:\n${skillsPaths.slice(0, 2000)}`);
+  const skillSet = sanitizeSkills(payload.skills);
+  if (skillSet.length) {
+    try {
+      workspaceDirectives.push(...skillDirectives(await syncSkillFiles(projectPath, skillSet)));
+    } catch (error) {
+      workspaceDirectives.push(`Skill dosyaları hazırlanamadı (${error.message}); skill kütüphanesi bu koşuda kullanılmıyor.`);
+    }
+  }
   if (useMemory) workspaceDirectives.push("Varsa proje kökündeki .aihub hafızasını ve AGENTS.md talimatlarını bağlam olarak kullan.");
   else workspaceDirectives.push("Bu koşuda .aihub proje hafızasını bağlama dahil etme veya güncelleme.");
   if (indexIgnore) workspaceDirectives.push("Bağlam taramasında node_modules, .git, release, dist ve build klasörlerini atla.");
@@ -2604,11 +3173,22 @@ ipcMain.handle("agent:start", async (event, payload) => {
     effectivePrompt += `\n\n[TaxCLI reasoning effort: ${effort}]`;
   }
   if (approvalMode === "plan") {
-    effectivePrompt = payload.workbenchRole === "judge"
+    effectivePrompt = officePhase
+      ? `[AI OFİSİ · SALT OKUNUR] Dosya yazma ve değişiklik yapan komut çalıştırma. Kullanıcıya soru sorma, onay bekleme veya plan onayı isteme; görevini eldeki bilgilerle kendi başına tamamla ve yalnızca istenen çıktıyı üret.\n\n${effectivePrompt}`
+      : payload.workbenchRole === "judge"
       ? `[SALT OKUNUR HAKEM] Dosya değiştirme veya komut çalıştırma. Verilen çözüm ve test kanıtlarını değerlendir; yanıt olarak yalnız istenen JSON raporunu döndür.\n\n${effectivePrompt}`
       : payload.workbenchRole === "analysis"
         ? `[SALT OKUNUR ANALİZ] Dosyaları değiştirme; kullanıcının inceleme veya açıklama sorusunu verilen kanıtlara dayanarak yanıtla.\n\n${effectivePrompt}`
       : `[PLAN MODU] Dosya yazma/shell yok. Belirsizse önce soru sor; netse plan yaz ve onay bekle. Uygulama yasak.\n\n${effectivePrompt}`;
+  }
+  // Windows caps a command line at 32,767 characters (8,191 through cmd.exe shims).
+  // Long prompts travel as a brief file in the workspace instead of being cut or mangled.
+  let promptBriefPath = "";
+  const promptTransportLimit = engineId === "codex" ? Infinity : invocation.kind === "cmd-script" ? 6000 : 24000;
+  if (effectivePrompt.length > promptTransportLimit) {
+    promptBriefPath = await writePromptBrief(projectPath, effectivePrompt);
+    const relativeBrief = path.relative(projectPath, promptBriefPath).replaceAll("\\", "/");
+    effectivePrompt = `[TaxCLI] Bu görevin tam talimatı uzun olduğu için çalışma klasöründeki ${relativeBrief} dosyasına yazıldı. Önce bu dosyayı baştan sona oku, sonra oradaki talimatları eksiksiz uygula. Dosyayı değiştirme veya silme; TaxCLI koşu bitince temizler.`;
   }
   if (invocation.kind === "cmd-script" && ["cursor", "copilot", "gemini"].includes(engineId) && /[&|<>^%!]/.test(effectivePrompt)) {
     effectivePrompt = effectivePrompt.replace(/[&|<>^%!]/g, " ");
@@ -2707,6 +3287,10 @@ ipcMain.handle("agent:start", async (event, payload) => {
     const claudeEffort = ({ low: "low", medium: "medium", high: "high", ultra: "xhigh", max: "max", xhigh: "xhigh" })[effort] || "medium";
     engineArgs.push("--effort", claudeEffort);
   }
+  if (computerServer && engineId === "claude") {
+    // TaxCLI's broker approves each action, so the CLI may call these tools without its own prompt.
+    engineArgs.push("--mcp-config", JSON.stringify({ mcpServers: { [computerServer.name]: { type: "stdio", command: computerServer.command, args: computerServer.args } } }), "--allowedTools", `mcp__${computerServer.name}`);
+  }
   if (engineId === "claude") engineArgs.push("-p", effectivePrompt);
   if (engineId === "codex") imagePaths.forEach((imagePath) => engineArgs.push("--image", imagePath));
   if (["opencode", "nvidia"].includes(engineId)) {
@@ -2736,6 +3320,11 @@ ipcMain.handle("agent:start", async (event, payload) => {
     }
   }
   const runEnv = withProviderEnv(enrichedEnv(), keys, { model, engineId });
+  if (invocation.managed) {
+    if (invocation.pathPrepend?.length) runEnv.PATH = [...invocation.pathPrepend, runEnv.PATH].filter(Boolean).join(path.delimiter);
+    // TaxCLI pins and updates managed engines; a self-updating copy would drift from the verified build.
+    if (engineId === "claude") runEnv.DISABLE_AUTOUPDATER = "1";
+  }
   if (["opencode", "nvidia"].includes(engineId) && mcpRuntime.names.length) {
     let existingInline = {};
     try { existingInline = JSON.parse(String(runEnv.OPENCODE_CONFIG_CONTENT || "{}")); } catch { existingInline = {}; }
@@ -2766,6 +3355,24 @@ ipcMain.handle("agent:start", async (event, payload) => {
     throw new Error("Bu sağlayıcı kimlik bilgisini süreç ortamında kullanıyor. MCP alt süreçlerine sızmayı önlemek için bu koşuda MCP'yi kapatın.");
   }
   if (mcpRuntime.codexArgs.length) codexProviderArgs.push(...mcpRuntime.codexArgs);
+  if (computerServer && engineId === "codex") {
+    const key = `mcp_servers.${computerServer.name}`;
+    codexProviderArgs.push(
+      "-c", `${key}.command=${JSON.stringify(computerServer.command)}`,
+      "-c", `${key}.args=${JSON.stringify(computerServer.args)}`,
+      "-c", `${key}.startup_timeout_sec=30`,
+      "-c", `${key}.tool_timeout_sec=120`
+    );
+  }
+  if (computerServer && ["opencode", "nvidia"].includes(engineId)) {
+    let inline = {};
+    try { inline = JSON.parse(String(runEnv.OPENCODE_CONFIG_CONTENT || "{}")); } catch { inline = {}; }
+    runEnv.OPENCODE_CONFIG_CONTENT = JSON.stringify({
+      ...inline,
+      mcp: { ...(inline.mcp || {}), [computerServer.name]: { type: "local", command: [computerServer.command, ...computerServer.args], enabled: true } },
+      permission: { ...(inline.permission || {}), [`${computerServer.name}_*`]: "allow" }
+    });
+  }
   if (engineId === "cursor" && invocation.resolvedCommand === "cursor") {
     throw new Error("Cursor Agent CLI gerekli. https://cursor.com/install adresinden Agent CLI kurup Yeniden tara.");
   }
@@ -2961,8 +3568,12 @@ ipcMain.handle("agent:start", async (event, payload) => {
   };
   child.stdout.on("data", (chunk) => drain(chunk, "stdout"));
   child.stderr.on("data", (chunk) => drain(chunk, "stderr"));
-  child.on("error", (error) => emitAgentEvent(event.sender, runId, { type: "error", message: error.message }));
+  child.on("error", (error) => {
+    removePromptBrief(promptBriefPath);
+    emitAgentEvent(event.sender, runId, { type: "error", message: error.message });
+  });
   child.on("close", (code, signal) => {
+    removePromptBrief(promptBriefPath);
     stopResourceGuard();
     clearTimeout(waitingTimer);
     if (hardTimer) clearInterval(hardTimer);
@@ -3089,6 +3700,17 @@ app.whenReady().then(async () => {
   createWindow();
   configureTray(true);
   configureAutoUpdater();
+  const runScheduledEngineUpdates = async () => {
+    await updateManagedEngines().catch((error) => console.warn("Engine update check failed:", error.message));
+    if (globalEngineAutoUpdate) await updateGlobalEngines().catch((error) => console.warn("Global engine update failed:", error.message));
+  };
+  setTimeout(runScheduledEngineUpdates, 45 * 1000);
+  setInterval(runScheduledEngineUpdates, 6 * 60 * 60 * 1000);
+  const computerSettings = await computerControl().load().catch(() => null);
+  if (computerSettings?.enabled) {
+    await computerControl().start().catch((error) => console.warn("Computer control broker could not start:", error.message));
+    syncComputerKillShortcut();
+  }
   const mobileConfig = await readMobileConfig();
   if (mobileConfig.enabled) {
     await createMobileBridge().start().catch((error) => {
@@ -3102,6 +3724,8 @@ app.whenReady().then(async () => {
 
 app.on("before-quit", () => {
   isQuitting = true;
+  if (app.isReady()) globalShortcut.unregisterAll();
+  computerControlInstance?.close().catch(() => {});
   appUpdateService?.dispose();
   mobileBridge?.stop().catch(() => {});
   tray?.destroy();

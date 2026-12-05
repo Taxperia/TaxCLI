@@ -17,6 +17,7 @@ function officeHarness(allowShell = true) {
     officeOutput: () => ({ innerHTML: "", dataset: {}, classList: { remove() {} } }),
     streamState: { delete() {} }, ensureAssistantParts() {}, setThinking() {}, updateOfficeMemberState() {},
     selectedEffortFor: () => "high",
+    activeSkillsPayload: () => [],
     window: { agentHub: { startAgent: async (value) => {
       payload = value;
       if (!value.allowShell) throw new Error("Shell kapalı");

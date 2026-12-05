@@ -13,20 +13,23 @@
     />
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="workbench.css" />
+    <link rel="stylesheet" href="theme.css" />
+    <link rel="stylesheet" href="composer-skins.css" />
   </head>
   <body>
     <div class="app-shell">
+      <div class="sidebar-hover-zone" id="sidebarHoverZone" aria-hidden="true"></div>
       <aside class="sidebar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true"
             ><img src="logo-icon.png" alt="" width="27" height="27" /></span
           ><span>TaxCLI</span
-          ><button class="icon-button" aria-label="Menü">
-            <i class="fa-solid fa-chevron-down"></i>
+          ><button class="icon-button sidebar-toggle" id="sidebarToggle" type="button" aria-label="Kenar çubuğunu kapat" title="Kenar çubuğunu kapat (Ctrl+B)">
+            <i class="fa-solid fa-table-columns"></i>
           </button>
         </div>
         <button class="new-task" id="newTask">
-          <i class="fa-solid fa-plus"></i> Yeni görev <kbd id="newTaskShortcut">Ctrl + N</kbd>
+          <i class="fa-solid fa-plus"></i> Yeni sohbet <kbd id="newTaskShortcut">Ctrl + N</kbd>
         </button>
         <nav class="primary-nav">
           <button class="nav-item active" data-view="workspace">
@@ -44,8 +47,8 @@
           <button class="nav-item" data-view="connections">
             <i class="fa-solid fa-plug"></i> Bağlantılar
           </button>
-          <button class="nav-item" data-view="userSettings">
-            <i class="fa-solid fa-gear"></i> Ayarlar
+          <button class="nav-item" data-view="schedules">
+            <i class="fa-regular fa-calendar-check"></i> Zamanlanmış görevler
           </button>
         </nav>
         <input type="hidden" id="projectPath" value="" />
@@ -64,13 +67,11 @@
             >
           </button>
         </div>
-        <div class="creator-credit">Created by <strong>Taxperia</strong></div>
         <div class="profile-wrap">
           <div class="profile">
             <span class="avatar" id="profileAvatar">TA</span
             ><span
-              ><strong id="profileName">Yerel kullanıcı</strong
-              ><small>Güvenli çalışma alanı</small></span
+              ><strong id="profileName">Yerel kullanıcı</strong></span
             ><button
               class="icon-button"
               id="profileMenuButton"
@@ -79,24 +80,45 @@
               <i class="fa-solid fa-ellipsis"></i>
             </button>
           </div>
-          <div class="popup-menu profile-menu" id="profileMenu">
-            <button data-view-target="userSettings">
-              <i class="fa-regular fa-user"></i> Kullanıcı ayarları</button
-            ><button data-view-target="connections">
-              <i class="fa-solid fa-plug"></i> Bağlantılar</button
-            ><button id="clearHistory">
-              <i class="fa-solid fa-trash-can"></i> Geçmişi temizle
-            </button>
+          <div class="popup-menu profile-menu" id="profileMenu" role="menu" aria-label="Kullanıcı menüsü">
+            <div class="profile-menu-head">
+              <span class="avatar" id="profileMenuAvatar">TA</span>
+              <span><strong id="profileMenuName">Yerel kullanıcı</strong><small id="profileMenuMeta">Yerel çalışma alanı · v0.1.3</small></span>
+            </div>
+            <div class="profile-menu-group">
+              <button role="menuitem" data-view-target="userSettings"><i class="fa-solid fa-gear"></i><span>Ayarlar</span><kbd>Ctrl ,</kbd></button>
+              <button role="menuitem" data-view-target="connections"><i class="fa-solid fa-plug"></i><span>Bağlantılar</span></button>
+              <button role="menuitem" data-profile-settings="usage"><i class="fa-solid fa-chart-simple"></i><span>Kullanım durumu</span><em id="profileUsageHint"></em></button>
+              <button role="menuitem" data-profile-settings="shortcuts"><i class="fa-regular fa-keyboard"></i><span>Klavye kısayolları</span></button>
+            </div>
+            <div class="profile-menu-group">
+              <div class="profile-submenu-wrap">
+                <button role="menuitem" aria-haspopup="menu" aria-expanded="false" id="profileLanguageButton"><i class="fa-solid fa-language"></i><span>Dil</span><em>Türkçe</em><i class="fa-solid fa-chevron-right profile-chevron"></i></button>
+                <div class="profile-submenu" id="profileLanguageMenu" role="menu" aria-label="Dil">
+                  <button role="menuitemradio" aria-checked="true" class="selected" data-language="tr"><span>Türkçe</span><i class="fa-solid fa-check"></i></button>
+                  <button role="menuitemradio" aria-checked="false" disabled data-language="en"><span>English</span><small>Yakında</small></button>
+                </div>
+              </div>
+              <button role="menuitem" data-profile-link="help"><i class="fa-regular fa-circle-question"></i><span>Yardım al</span><i class="fa-solid fa-arrow-up-right-from-square profile-external"></i></button>
+              <button role="menuitem" data-profile-link="learn"><i class="fa-solid fa-book-open"></i><span>Daha fazla bilgi</span><i class="fa-solid fa-arrow-up-right-from-square profile-external"></i></button>
+              <button role="menuitem" data-profile-link="changelog"><i class="fa-solid fa-clock-rotate-left"></i><span>Değişiklik günlüğü</span><i class="fa-solid fa-arrow-up-right-from-square profile-external"></i></button>
+            </div>
+            <div class="profile-menu-group">
+              <button role="menuitem" id="clearHistory"><i class="fa-regular fa-trash-can"></i><span>Bu sohbetin geçmişini temizle</span></button>
+              <button role="menuitem" id="profileDisconnect"><i class="fa-solid fa-link-slash"></i><span>Mobil bağlantıyı kes</span></button>
+              <button role="menuitem" class="danger" id="profileQuit"><i class="fa-solid fa-power-off"></i><span>TaxCLI’den çık</span></button>
+            </div>
           </div>
         </div>
       </aside>
 
       <main class="main">
         <header class="topbar">
+          <button class="sidebar-expand" id="sidebarExpand" type="button" aria-label="Kenar çubuğunu aç" title="Kenar çubuğunu aç (Ctrl+B)"><i class="fa-solid fa-table-columns"></i></button>
           <div class="project-breadcrumb">
             <span class="status-dot"></span
             ><span id="projectName">Başlangıç projesi</span
-            ><span class="muted">/</span><strong>Yeni görev</strong>
+            ><span class="muted">/</span><strong>Yeni sohbet</strong>
           </div>
           <div class="top-actions window-controls">
             <button class="notification-button" id="notificationButton" aria-label="Bildirimler" title="Bildirimler">
@@ -234,6 +256,14 @@
                             ></span
                           >
                         </button>
+                        <button data-approval="auto" class="approval-option" role="menuitemradio" aria-checked="false">
+                          <i class="fa-solid fa-wand-magic-sparkles"></i
+                          ><span
+                            >Otomatik<small
+                              >Göreve göre seçer: soru ve analizde yalnızca okur, değişiklikte düzenlemeye izin verir, belirsizse sorar</small
+                            ></span
+                          >
+                        </button>
                         <button data-approval="plan" class="approval-option" role="menuitemradio" aria-checked="false">
                           <i class="fa-regular fa-eye"></i
                           ><span
@@ -305,9 +335,8 @@
                         class="send-button"
                         id="sendButton"
                         title="Gönder"
-                      >
-                        ↑
-                      </button>
+                        aria-label="Gönder"
+                      ><svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12 19 5l-4 14-3.2-5.8L5 12Z"/><path d="m11.8 13.2 3-3"/></svg></button>
                     </div>
                   </div>
                 </div>
@@ -415,15 +444,25 @@
           </div>
         </section>
 
-        <section class="view panel-view" id="pluginsView">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">EXTENSIONS</p>
-              <h2>Eklentiler</h2>
-              <p>Çalışan bağlantıları kur; diğerleri yakında gelecek.</p>
+        <section class="view page-view" id="pluginsView">
+          <div class="page-shell">
+            <header class="page-head">
+              <div>
+                <p class="eyebrow">EKLENTİLER</p>
+                <h2>Yapay zekâna yeni yetenekler kazandır.</h2>
+                <p>Uygulamalarını bağla; Codex, Claude Code, Gemini, OpenCode ve Cursor ajanları onların araçlarını kullansın.</p>
+              </div>
+            </header>
+            <div class="store-toolbar">
+              <div class="page-tabs" role="tablist" aria-label="Eklenti bölümleri">
+                <button type="button" class="active" data-store-tab="discover" role="tab" aria-selected="true">Keşfet</button>
+                <button type="button" data-store-tab="installed" role="tab" aria-selected="false">Yüklü <span id="installedPluginCount"></span></button>
+              </div>
+              <label class="page-search"><i class="fa-solid fa-magnifying-glass"></i><input id="pluginSearch" type="search" placeholder="Eklenti ara" /></label>
             </div>
+            <div class="store-categories" id="pluginCategories" role="toolbar" aria-label="Kategoriler"></div>
+            <div id="pluginStore"></div>
           </div>
-          <div class="plugin-grid" id="pluginGrid"></div>
         </section>
 
         <section
@@ -436,15 +475,61 @@
         <section class="view panel-view" id="connectionsView">
           <div class="panel-heading">
             <div>
-              <p class="eyebrow">ENGINES</p>
+              <p class="eyebrow">BAĞLANTILAR</p>
               <h2>Bağlantılar</h2>
-              <p>CLI kur, hesabınla giriş yap, sonra modelleri kullan.</p>
+              <p>Yapay zekâ komut satırı araçlarını kur, hesabınla giriş yap, sonra modelleri kullan.</p>
             </div>
-            <button class="ghost-button" id="refreshEngines">
-              <i class="fa-solid fa-rotate-right"></i> Yeniden tara
-            </button>
+            <div class="panel-heading-actions">
+              <button class="ghost-button" id="checkEngineUpdates" type="button">
+                <i class="fa-solid fa-cloud-arrow-down"></i> Güncellemeleri denetle
+              </button>
+              <button class="ghost-button" id="refreshEngines">
+                <i class="fa-solid fa-rotate-right"></i> Yeniden tara
+              </button>
+            </div>
           </div>
           <div class="connection-list" id="connectionList"></div>
+        </section>
+
+        <section class="view page-view" id="schedulesView">
+          <div class="page-shell">
+            <header class="page-head">
+              <div>
+                <p class="eyebrow">ZAMANLANMIŞ GÖREVLER</p>
+                <h2>Tekrarlanan işleri otomatikleştir.</h2>
+                <p>Belirlediğin saatte görev, seçtiğin projede ve yapay zekâda kuyruğa eklenir ve çalıştırılır.</p>
+              </div>
+              <button class="primary-button" id="newSchedule" type="button"><i class="fa-solid fa-plus"></i> Yeni zamanlama</button>
+            </header>
+            <form class="schedule-form" id="scheduleForm" hidden>
+              <input type="hidden" name="id" />
+              <div class="schedule-form-grid">
+                <label class="span-all"><span>Başlık</span><input name="title" maxlength="80" placeholder="Örn. Sabah bağımlılık kontrolü" required /></label>
+                <label class="span-all"><span>Görev</span><textarea name="prompt" rows="4" placeholder="Yapay zekânın yapmasını istediğin işi yaz…" required></textarea></label>
+                <label><span>Proje</span><select name="projectId" id="scheduleProject" required></select></label>
+                <label><span>Yapay zekâ</span><select name="engineId" id="scheduleEngine"></select></label>
+                <label><span>Sıklık</span><select name="frequency" id="scheduleFrequency">
+                  <option value="once">Bir kez</option>
+                  <option value="hourly">Her saat</option>
+                  <option value="daily" selected>Her gün</option>
+                  <option value="weekdays">Hafta içi her gün</option>
+                  <option value="weekly">Her hafta</option>
+                </select></label>
+                <label><span>Saat</span><input name="time" type="time" value="09:00" required /></label>
+                <label data-schedule-only="once"><span>Tarih</span><input name="date" type="date" /></label>
+                <label data-schedule-only="weekly"><span>Gün</span><select name="weekday">
+                  <option value="1">Pazartesi</option><option value="2">Salı</option><option value="3">Çarşamba</option><option value="4">Perşembe</option><option value="5">Cuma</option><option value="6">Cumartesi</option><option value="0">Pazar</option>
+                </select></label>
+              </div>
+              <div class="schedule-form-actions">
+                <span class="schedule-form-note"><i class="fa-regular fa-clock"></i> Zamanlamalar TaxCLI açıkken çalışır; kapalıyken kaçan görev uygulama açılınca bir kez çalışır.</span>
+                <button class="ghost-button" type="button" id="cancelSchedule">Vazgeç</button>
+                <button class="primary-button" type="submit">Kaydet</button>
+              </div>
+            </form>
+            <div class="schedule-summary" id="scheduleSummary"></div>
+            <div class="schedule-list" id="scheduleList"></div>
+          </div>
         </section>
 
         <section class="view settings-view" id="userSettingsView">
@@ -473,6 +558,9 @@
                 </button>
                 <button data-settings-section="projects">
                   <i class="fa-regular fa-folder-open"></i> Projeler
+                </button>
+                <button data-settings-section="archive">
+                  <i class="fa-solid fa-box-archive"></i> Arşivlenen sohbetler
                 </button>
                 <button data-settings-section="usage">
                   <i class="fa-regular fa-credit-card"></i> Kullanım ve plan
@@ -505,6 +593,9 @@
                 </button>
                 <button data-settings-section="browser">
                   <i class="fa-solid fa-globe"></i> Tarayıcı
+                </button>
+                <button data-settings-section="computer">
+                  <i class="fa-solid fa-computer-mouse"></i> Bilgisayar kontrolü
                 </button>
                 <button data-settings-section="tools">
                   <i class="fa-solid fa-desktop"></i> Araçlar ve MCP
@@ -567,6 +658,18 @@
                         type="checkbox"
                         id="settingsTips"
                         class="s-switch"
+                    /></label>
+                    <label class="s-row"
+                      ><span class="s-row-copy"
+                        ><strong>Yapay zekâ CLI’larını otomatik güncelle</strong
+                        ><small
+                          >Bilgisayarında kurulu Codex, Claude Code, Gemini, Copilot, OpenCode ve Cursor CLI’larını resmî yöntemleriyle (npm veya kendi güncelleyicileri) 6 saatte bir güncelle; böylece yeni modeller listede görünür</small
+                        ></span
+                      ><input
+                        type="checkbox"
+                        id="settingsAutoUpdateClis"
+                        class="s-switch"
+                        checked
                     /></label>
                     <label class="s-row"
                       ><span class="s-row-copy"
@@ -718,35 +821,23 @@
                     <p>Tema ve arayüz yoğunluğu</p>
                   </header>
                   <div class="theme-grid" id="themeGrid">
-                    <button type="button" class="theme-card" data-theme="brand">
-                      <span class="theme-preview brand"></span>
-                      <strong>TaxCLI</strong>
-                      <small>Yeşil ana tema</small>
-                    </button>
-                    <button type="button" class="theme-card" data-theme="dark">
-                      <span class="theme-preview dark"></span>
-                      <strong>Koyu</strong>
-                      <small>Her ekranda aynı nötr koyu</small>
-                    </button>
-                    <button type="button" class="theme-card" data-theme="midnight">
-                      <span class="theme-preview midnight"></span>
-                      <strong>Gece</strong>
-                      <small>Önceki ana sayfa görünümü</small>
-                    </button>
-                    <button type="button" class="theme-card" data-theme="light">
-                      <span class="theme-preview light"></span>
-                      <strong>Açık</strong>
-                      <small>Light</small>
-                    </button>
-                    <button
-                      type="button"
-                      class="theme-card"
-                      data-theme="system"
-                    >
-                      <span class="theme-preview system"></span>
-                      <strong>Sistem</strong>
-                      <small>OS ile eşle</small>
-                    </button>
+                    <button type="button" class="theme-card" data-theme="brand" aria-label="TaxCLI teması"><span class="theme-mock" data-preview="brand"><span class="tm-side"><span class="tm-dot"></span><span class="tm-nav active"></span><span class="tm-nav"></span><span class="tm-nav"></span></span><span class="tm-main"><span class="tm-title"></span><span class="tm-text"></span><span class="tm-composer"><span class="tm-send"></span></span></span></span><span class="theme-card-label"><strong>TaxCLI</strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span></button>
+                    <button type="button" class="theme-card" data-theme="dark" aria-label="Koyu teması"><span class="theme-mock" data-preview="dark"><span class="tm-side"><span class="tm-dot"></span><span class="tm-nav active"></span><span class="tm-nav"></span><span class="tm-nav"></span></span><span class="tm-main"><span class="tm-title"></span><span class="tm-text"></span><span class="tm-composer"><span class="tm-send"></span></span></span></span><span class="theme-card-label"><strong>Koyu</strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span></button>
+                    <button type="button" class="theme-card" data-theme="midnight" aria-label="Gece teması"><span class="theme-mock" data-preview="midnight"><span class="tm-side"><span class="tm-dot"></span><span class="tm-nav active"></span><span class="tm-nav"></span><span class="tm-nav"></span></span><span class="tm-main"><span class="tm-title"></span><span class="tm-text"></span><span class="tm-composer"><span class="tm-send"></span></span></span></span><span class="theme-card-label"><strong>Gece</strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span></button>
+                    <button type="button" class="theme-card" data-theme="light" aria-label="Açık teması"><span class="theme-mock" data-preview="light"><span class="tm-side"><span class="tm-dot"></span><span class="tm-nav active"></span><span class="tm-nav"></span><span class="tm-nav"></span></span><span class="tm-main"><span class="tm-title"></span><span class="tm-text"></span><span class="tm-composer"><span class="tm-send"></span></span></span></span><span class="theme-card-label"><strong>Açık</strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span></button>
+                    <button type="button" class="theme-card" data-theme="system" aria-label="Sistem teması"><span class="theme-mock split"><span class="theme-mock-half" data-preview="midnight"><span class="tm-side"><span class="tm-dot"></span><span class="tm-nav active"></span><span class="tm-nav"></span><span class="tm-nav"></span></span><span class="tm-main"><span class="tm-title"></span><span class="tm-text"></span><span class="tm-composer"><span class="tm-send"></span></span></span></span><span class="theme-mock-half" data-preview="light"><span class="tm-side"><span class="tm-dot"></span><span class="tm-nav active"></span><span class="tm-nav"></span><span class="tm-nav"></span></span><span class="tm-main"><span class="tm-title"></span><span class="tm-text"></span><span class="tm-composer"><span class="tm-send"></span></span></span></span></span><span class="theme-card-label"><strong>Sistem</strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span></button>
+                  </div>
+                  <h3 class="s-section-title">Sohbet kutusu</h3>
+                  <p class="s-note composer-skin-note">Yazma alanının görünümünü seç. Renkler seçili temaya göre uyarlanır.</p>
+                  <div class="composer-skin-grid" id="composerSkinGrid" role="radiogroup" aria-label="Sohbet kutusu görünümü"></div>
+                  <div class="composer-glow-options" id="composerGlowOptions" hidden>
+                    <h3 class="s-section-title">Işıklı kenar ayarları</h3>
+                    <div class="s-stack">
+                      <div class="s-row"><span class="s-row-copy"><strong>Işık rengi</strong><small>Varsayılan mavi-mor-pembe geçiştir; tek renk seçince tonları ondan türetilir.</small></span><span class="glow-swatches" id="glowSwatches"></span></div>
+                      <label class="s-row"><span class="s-row-copy"><strong>Animasyon</strong><small>Kenardaki ışık hareket etsin</small></span><input type="checkbox" id="glowAnimated" class="s-switch" /></label>
+                      <div class="s-row glow-sub" id="glowAnimationRow"><span class="s-row-copy"><strong>Animasyon türü</strong><small>Işığın nasıl hareket edeceği</small></span><span class="s-segment" id="glowAnimation" role="radiogroup" aria-label="Animasyon türü"><button type="button" data-glow-anim="spin">Dönen</button><button type="button" data-glow-anim="pulse">Nabız</button><button type="button" data-glow-anim="flow">Akış</button><button type="button" data-glow-anim="shimmer">Parıltı</button></span></div>
+                      <div class="s-row glow-sub" id="glowSpeedRow"><span class="s-row-copy"><strong>Hız</strong><small>Animasyonun temposu</small></span><span class="s-segment" id="glowSpeed" role="radiogroup" aria-label="Animasyon hızı"><button type="button" data-glow-speed="slow">Yavaş</button><button type="button" data-glow-speed="normal">Normal</button><button type="button" data-glow-speed="fast">Hızlı</button></span></div>
+                    </div>
                   </div>
                   <h3 class="s-section-title">Arayüz</h3>
                   <div class="s-stack">
@@ -759,12 +850,18 @@
                         id="settingsCompactSidebar"
                         class="s-switch"
                     /></label>
+                    <label class="s-row"
+                      ><span class="s-row-copy"
+                        ><strong>Düzenlenen dosyalar kartı</strong
+                        ><small>Yanıtların altında değişen dosyaları ve diff’leri gösteren kartı göster</small></span
+                      ><input
+                        type="checkbox"
+                        id="settingsShowChangesSummary"
+                        class="s-switch"
+                        checked
+                    /></label>
                   </div>
                   <input type="hidden" id="settingsTheme" value="dark" />
-                  <p class="s-note">
-                    Koyu temada ana sayfa ve ayarlar aynı renkleri kullanır.
-                    Önceki ana sayfa görünümünü Gece temasından seçebilirsin.
-                  </p>
                 </section>
 
                 <section class="settings-panel" data-settings-panel="projects">
@@ -801,78 +898,44 @@
                   ></div>
                 </section>
 
+                <section class="settings-panel" data-settings-panel="archive">
+                  <header class="settings-panel-head profile-head"><div><h2>Arşivlenen sohbetler</h2><p>Arşivlediğin sohbetler proje listesinde görünmez; buradan geri alabilir veya silebilirsin.</p></div><span class="s-count" id="archivedConversationCount"></span></header>
+                  <div id="archivedConversationList"></div>
+                </section>
                 <section class="settings-panel" data-settings-panel="usage">
                   <header class="settings-panel-head profile-head">
                     <div>
                       <h2>Kullanım ve plan</h2>
-                      <p>Bağlı servis limitleri ve bu cihazdaki aktivite</p>
+                      <p>Bir yapay zekâ seç; hesabının limitlerini ve bu cihazdaki kullanımını gör</p>
                     </div>
                     <button class="s-btn" id="refreshProviderUsage" type="button">
                       <i class="fa-solid fa-rotate"></i> Yenile
                     </button>
                   </header>
-                  <div class="provider-usage-grid" id="providerUsageGrid">
-                    <div class="provider-usage-card loading">
-                      <i class="fa-solid fa-spinner fa-spin"></i>
-                      <span>Servis limitleri yükleniyor...</span>
-                    </div>
-                  </div>
-                  <h3 class="s-section-title">Bu cihazdaki aktivite</h3>
-                  <div class="s-card s-card-row">
-                    <div class="s-card-copy">
-                      <strong id="usagePlanName">Yerel plan</strong
-                      ><small>Ücretsiz · yerel ölçüm</small>
+                  <div class="usage-provider-tabs" id="usageProviderTabs" role="tablist" aria-label="Yapay zekâ seç"></div>
+                  <div class="provider-usage-grid" id="providerUsageGrid"></div>
+                  <div class="s-section-row">
+                    <h3 class="s-section-title">Bu cihazdaki kullanım</h3>
+                    <div class="usage-toolbar">
+                      <select id="usagePeriod" class="s-select" aria-label="Kullanım dönemi"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="90">Son 90 gün</option><option value="all">Tüm zamanlar</option></select>
                     </div>
                   </div>
                   <div class="stats-ribbon" id="usageStatsGrid"></div>
-                  <div class="usage-toolbar">
-                    <select id="usagePeriod" class="s-select" aria-label="Kullanım dönemi"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="90">Son 90 gün</option><option value="all">Tüm zamanlar</option></select>
-                    <select id="usageProviderFilter" class="s-select" aria-label="Sağlayıcı filtresi"><option value="all">Tüm motorlar</option></select>
-                    <button class="s-btn" id="exportUsageCsv" type="button"><i class="fa-solid fa-file-csv"></i> CSV</button>
-                    <button class="s-btn" id="exportUsageJson" type="button"><i class="fa-solid fa-code"></i> JSON</button>
-                  </div>
                   <div class="usage-chart-card">
-                    <div class="usage-chart-head"><span><strong>Günlük kullanım</strong><small>Token ve tahmini kredi maliyeti</small></span><span class="usage-legend"><i></i> Token</span></div>
+                    <div class="usage-chart-head"><span><strong>Günlük token</strong><small>Seçili dönemde günlük toplam</small></span></div>
                     <div class="usage-chart" id="usageDailyChart"></div>
                   </div>
-                  <div class="usage-chart-card">
-                    <div class="usage-chart-head"><span><strong>Model dağılımı</strong><small>Seçili dönemdeki çalıştırmalar</small></span></div>
+                  <details class="s-details">
+                    <summary><i class="fa-solid fa-table-list"></i> Model bazında ayrıntı</summary>
                     <div class="usage-model-bars" id="usageModelChart"></div>
-                  </div>
-                  <h3 class="s-section-title">Model bazında ayrıntı</h3>
-                  <div class="usage-table-wrap"><table class="usage-table"><thead><tr><th>Motor / model</th><th>Koşu</th><th>Başarı</th><th>Girdi</th><th>Çıktı</th><th>Kredi*</th><th>Süre</th><th>Düzenleme</th></tr></thead><tbody id="usageModelTable"></tbody></table></div>
-                  <p class="s-note">* Sağlayıcı kesin tüketim döndürmediğinde token ve kredi değerleri yaklaşık olarak hesaplanır. Kesin kota bilgisi yukarıdaki servis kartlarında ayrıca gösterilir.</p>
-                  <h3 class="s-section-title">Detay</h3>
-                  <div class="s-stack">
-                    <div class="s-row">
-                      <span class="s-row-copy"
-                        ><strong>Oturum süresi</strong
-                        ><small>Birikimli açık süre</small></span
-                      ><strong id="usageHours" class="s-value">0 sa</strong>
+                    <div class="usage-table-wrap"><table class="usage-table"><thead><tr><th>Motor / model</th><th>Koşu</th><th>Başarı</th><th>Girdi</th><th>Çıktı</th><th>Kredi*</th><th>Süre</th><th>Düzenleme</th></tr></thead><tbody id="usageModelTable"></tbody></table></div>
+                    <p class="s-note">* Sağlayıcı kesin tüketim döndürmediğinde token ve kredi değerleri yaklaşıktır.</p>
+                    <div class="usage-export">
+                      <button class="s-btn" id="exportUsageCsv" type="button"><i class="fa-solid fa-file-csv"></i> CSV indir</button>
+                      <button class="s-btn" id="exportUsageJson" type="button"><i class="fa-solid fa-code"></i> JSON indir</button>
+                      <button class="s-btn danger-outline" id="resetUsageStats" type="button">İstatistikleri sıfırla</button>
                     </div>
-                    <div class="s-row">
-                      <span class="s-row-copy"
-                        ><strong>Açılan projeler</strong></span
-                      ><strong id="usageProjects" class="s-value">0</strong>
-                    </div>
-                    <div class="s-row">
-                      <span class="s-row-copy"
-                        ><strong>Tahmini token</strong></span
-                      ><strong id="usageTokens" class="s-value">0</strong>
-                    </div>
-                    <div class="s-row">
-                      <span class="s-row-copy"
-                        ><strong>Koşan ajanlar</strong></span
-                      ><strong id="usageRuns" class="s-value">0</strong>
-                    </div>
-                  </div>
-                  <button
-                    class="s-btn danger-outline"
-                    id="resetUsageStats"
-                    type="button"
-                  >
-                    İstatistikleri sıfırla
-                  </button>
+                  </details>
                 </section>
 
                 <section class="settings-panel" data-settings-panel="agents">
@@ -1100,112 +1163,94 @@
                 <section class="settings-panel" data-settings-panel="plugins">
                   <header class="settings-panel-head">
                     <h2>Eklentiler</h2>
-                    <p>Eklentileri, becerileri ve bağlantıları yönet</p>
+                    <p>Bağlı eklentilerin durumu. Yeni eklenti için mağazayı aç.</p>
                   </header>
-                  <div class="s-tabs">
-                    <span class="s-tab active">Eklentiler</span>
-                    <span class="s-tab muted">MCP</span>
-                  </div>
                   <div
                     class="plugin-settings-list"
                     id="settingsPluginsList"
                   ></div>
-                  <div class="security-section mcp-marketplace-section">
-                    <h3>MCP mağazası</h3>
-                    <p class="s-note">Yalnızca doğrulanmış yayıncıların şablonları gösterilir. Eklerken erişim kapsamını onaylarsın.</p>
-                    <div class="mcp-marketplace" id="mcpMarketplace"></div>
-                  </div>
                   <div class="cloudflare-summary" id="cloudflareSummary" hidden></div>
                   <button
                     class="s-btn mt-14"
                     data-view-target="plugins"
                     type="button"
                   >
-                    Eklentiler sayfası
+                    <i class="fa-solid fa-store"></i> Eklenti mağazasını aç
                   </button>
                 </section>
 
-                <section class="settings-panel" data-settings-panel="rules">
-                  <header class="settings-panel-head profile-head">
-                    <div>
-                      <h2>Kurallar ve Skills</h2>
-                      <p>Her zaman eklenen talimatlar</p>
-                    </div>
-                    <button
-                      class="s-btn primary"
-                      type="button"
-                      id="saveRulesSettings"
-                    >
-                      Kaydet
-                    </button>
+                <section class="settings-panel skills-panel" data-settings-panel="rules">
+                  <header class="settings-panel-head">
+                    <h2>Kurallar ve Skills</h2>
+                    <p>Ajanların her görevde izlediği kurallar ve gerektiğinde kullandığı yetenekler</p>
                   </header>
-                  <div class="s-form">
-                    <label
-                      ><span>Her zaman uygulanan kurallar</span
-                      ><textarea
-                        id="settingsRulesText"
-                        rows="6"
-                        placeholder="Örn. Türkçe yanıt ver, mevcut stile uy..."
-                      ></textarea>
-                    </label>
-                    <label
-                      ><span>Skills yolları (satır satır)</span
-                      ><textarea
-                        id="settingsSkillsPaths"
-                        rows="3"
-                        placeholder=".cursor/skills&#10;~/.codex/skills"
-                      ></textarea>
-                    </label>
+                  <div class="skills-tabs" role="tablist" aria-label="Kurallar ve Skills">
+                    <button type="button" role="tab" class="active" aria-selected="true" data-skills-tab="skills"><i class="fa-solid fa-wand-magic-sparkles"></i> Skills <span id="skillsCount">0</span></button>
+                    <button type="button" role="tab" aria-selected="false" data-skills-tab="rules"><i class="fa-solid fa-scale-balanced"></i> Kurallar <span id="rulesCount">0</span></button>
                   </div>
+                  <div class="skills-pane" data-skills-pane="skills">
+                    <div class="skills-toolbar">
+                      <label class="skills-search"><i class="fa-solid fa-magnifying-glass"></i><input id="skillsSearch" type="search" placeholder="Skill ara…" aria-label="Skill ara" /></label>
+                      <button type="button" class="s-btn" id="skillImport"><i class="fa-solid fa-file-import"></i> SKILL.md içe aktar</button>
+                      <button type="button" class="s-btn primary" id="skillNew"><i class="fa-solid fa-plus"></i> Yeni skill</button>
+                      <input type="file" id="skillImportFile" accept=".md,text/markdown" multiple hidden />
+                    </div>
+                    <div class="skills-grid" id="skillsGrid"></div>
+                    <h3 class="s-section-title">Hazır şablonlar</h3>
+                    <div class="skills-templates" id="skillTemplates"></div>
+                    <details class="skills-advanced">
+                      <summary><i class="fa-solid fa-folder-tree"></i> Gelişmiş: harici skill klasörleri</summary>
+                      <div class="s-form">
+                        <label><span>Ajanların ayrıca bakacağı skill klasörleri (satır satır)</span><textarea id="settingsSkillsPaths" rows="3" placeholder=".cursor/skills&#10;~/.codex/skills"></textarea></label>
+                      </div>
+                      <button class="s-btn" type="button" id="saveRulesSettings">Klasörleri kaydet</button>
+                    </details>
+                  </div>
+                  <div class="skills-pane" data-skills-pane="rules" hidden>
+                    <div class="skills-toolbar">
+                      <p class="skills-hint">Etkin kurallar her ajan koşusunun başına eklenir. Kısa ve net tut.</p>
+                      <button type="button" class="s-btn primary" id="ruleNew"><i class="fa-solid fa-plus"></i> Yeni kural</button>
+                    </div>
+                    <div class="rules-list" id="rulesList"></div>
+                  </div>
+                  <input type="hidden" id="settingsRulesText" />
                 </section>
 
                 <section class="settings-panel" data-settings-panel="tools">
                   <header class="settings-panel-head profile-head">
                     <div>
                       <h2>Araçlar ve MCP</h2>
-                      <p>Shell ve model context protokolü</p>
+                      <p>Ajanların kullanabileceği araçları ve Model Context Protocol sunucularını yönet</p>
                     </div>
-                    <button
-                      class="s-btn primary"
-                      type="button"
-                      id="saveToolsSettings"
-                    >
-                      Kaydet
-                    </button>
+                    <button class="s-btn primary" type="button" id="saveToolsSettings">Kaydet</button>
                   </header>
+                  <div class="tools-overview" id="toolsOverview"></div>
+                  <h3 class="s-section-title">Araç izinleri</h3>
                   <div class="s-stack">
-                    <label class="s-row"
-                      ><span class="s-row-copy"
-                        ><strong>Shell araçları</strong
-                        ><small
-                          >Kapalıyken doğrulanabilir araç engeli olmayan CLI koşuları başlatılmaz</small
-                        ></span
-                      ><input
-                        type="checkbox"
-                        id="settingsAllowShell"
-                        class="s-switch"
-                        checked
-                    /></label>
-                    <label class="s-row"
-                      ><span class="s-row-copy"
-                        ><strong>MCP sunucuları</strong
-                        ><small>Agent CLI MCP listesine güven</small></span
-                      ><input
-                        type="checkbox"
-                        id="settingsAllowMcp"
-                        class="s-switch"
-                    /></label>
+                    <label class="s-row"><span class="s-row-icon"><i class="fa-solid fa-terminal"></i></span><span class="s-row-copy"><strong>Komut satırı araçları</strong><small>Ajanların terminal komutu çalıştırmasına izin ver. Kapalıyken araç engeli doğrulanamayan CLI koşuları başlatılmaz.</small></span><input type="checkbox" id="settingsAllowShell" class="s-switch" checked /></label>
+                    <label class="s-row"><span class="s-row-icon"><i class="fa-solid fa-plug-circle-bolt"></i></span><span class="s-row-copy"><strong>MCP sunucuları</strong><small>Aşağıdaki sunucuları Codex, Claude Code, Gemini, OpenCode ve Cursor koşularına ekle.</small></span><input type="checkbox" id="settingsAllowMcp" class="s-switch" /></label>
                   </div>
-                  <div class="s-form mt-12">
-                    <label
-                      ><span>MCP config (JSON / yollar)</span
-                      ><textarea
-                        id="settingsMcpConfig"
-                        rows="5"
-                        placeholder='{"servers":{}}'
-                      ></textarea>
-                    </label>
-                  </div>
+                  <div class="s-section-row"><h3 class="s-section-title">Yüklü MCP sunucuları</h3><button class="s-btn" type="button" id="addCustomMcp"><i class="fa-solid fa-plus"></i> Özel sunucu ekle</button></div>
+                  <form class="s-card mcp-custom-form" id="mcpCustomForm" hidden>
+                    <div class="s-segment" role="tablist" aria-label="Sunucu türü">
+                      <button type="button" class="active" data-mcp-kind="remote">Uzak (URL)</button>
+                      <button type="button" data-mcp-kind="local">Yerel komut</button>
+                    </div>
+                    <label><span>Ad</span><input name="name" class="s-input" placeholder="ornek-sunucu" pattern="[A-Za-z0-9_.-]{1,64}" required /></label>
+                    <label data-mcp-field="remote"><span>Sunucu adresi</span><input name="url" class="s-input" type="url" placeholder="https://mcp.ornek.com/mcp" /></label>
+                    <label data-mcp-field="local" hidden><span>Komut</span><input name="command" class="s-input" placeholder="npx" /></label>
+                    <label data-mcp-field="local" hidden><span>Argümanlar (boşlukla ayır)</span><input name="args" class="s-input" placeholder="-y @paket/mcp-sunucu" /></label>
+                    <div class="mcp-custom-actions"><small>Uzak sunucular OAuth girişini tarayıcıda açan mcp-remote köprüsüyle bağlanır.</small><button class="s-btn" type="button" id="cancelCustomMcp">Vazgeç</button><button class="s-btn primary" type="submit">Ekle</button></div>
+                  </form>
+                  <div class="mcp-server-list" id="mcpServerList"></div>
+                  <h3 class="s-section-title">Önerilen sunucular</h3>
+                  <div class="mcp-suggest-grid" id="mcpMarketplace"></div>
+                  <details class="s-details">
+                    <summary><i class="fa-solid fa-code"></i> Gelişmiş: JSON yapılandırması</summary>
+                    <div class="s-form">
+                      <label><span>MCP yapılandırması ({"mcpServers": {…}})</span><textarea id="settingsMcpConfig" rows="8" placeholder='{"mcpServers":{}}'></textarea></label>
+                    </div>
+                  </details>
                 </section>
 
                 <section class="settings-panel" data-settings-panel="mobile">
@@ -1243,6 +1288,40 @@
                     <i class="fa-solid fa-shield-halved"></i>
                     <div><strong>Masaüstü güvenlik kuralları korunur</strong><p>Mobil görevler seçili proje, motor, model ve onay modunu kullanır. Komut veya dosya onayı gerekiyorsa masaüstünde onaylaman gerekir.</p></div>
                   </div>
+                </section>
+
+                <section class="settings-panel computer-panel" data-settings-panel="computer">
+                  <header class="settings-panel-head">
+                    <h2>Bilgisayar kontrolü</h2>
+                    <p>Ajanların ekranı görmesine ve fare, klavye, pencere ve panoyu kullanmasına izin ver</p>
+                  </header>
+                  <div class="s-card s-card-row computer-hero">
+                    <div class="s-card-icon globe"><i class="fa-solid fa-computer-mouse"></i></div>
+                    <div class="s-card-copy">
+                      <strong>Bilgisayar kontrolünü etkinleştir</strong>
+                      <small id="computerStateText">Kapalı. Açtığında Codex, Claude Code ve OpenCode koşularına yerleşik <code>taxcli_computer</code> aracı eklenir.</small>
+                    </div>
+                    <input type="checkbox" id="computerEnabled" class="s-switch" />
+                  </div>
+                  <div class="computer-stopped" id="computerStopped" hidden>
+                    <i class="fa-solid fa-hand"></i>
+                    <div><strong>Acil durdurma etkin</strong><small>Tüm eylemler reddediliyor. Kontrol ettikten sonra yeniden başlat.</small></div>
+                    <button type="button" class="s-btn" id="computerResume">Yeniden başlat</button>
+                  </div>
+                  <h3 class="s-section-title">İzinler</h3>
+                  <div class="computer-capabilities" id="computerCapabilities"></div>
+                  <h3 class="s-section-title">Güvenlik</h3>
+                  <div class="s-stack">
+                    <label class="s-row"><span class="s-row-copy"><strong>Her eylemde onay iste</strong><small>Ekran görüntüsü dışındaki her eylem için köşede bir onay kartı açılır; 60 saniyede yanıt yoksa reddedilir.</small></span><input type="checkbox" id="computerRequireApproval" class="s-switch" checked /></label>
+                    <div class="s-row"><span class="s-row-copy"><strong>Acil durdurma</strong><small>Ajan çalışırken <kbd id="computerShortcut">Ctrl+Alt+Esc</kbd> tüm bilgisayar kontrolünü anında durdurur.</small></span><button type="button" class="s-btn danger-outline inline" id="computerStop"><i class="fa-solid fa-hand"></i> Şimdi durdur</button></div>
+                  </div>
+                  <ul class="computer-guardrails">
+                    <li><i class="fa-solid fa-lock"></i>Parola yöneticileri ve Windows kimlik pencereleri odaktayken eylemler engellenir; parola veya ödeme isteyen pencerelere yazı yazılmaz.</li>
+                    <li><i class="fa-solid fa-gauge"></i>Dakikada en fazla 90 eylem; plan / salt okunur koşulara hiçbir zaman eklenmez.</li>
+                    <li><i class="fa-solid fa-plug-circle-xmark"></i>TaxCLI kapalıysa araç hiçbir eylem yapamaz. Gemini, Copilot ve Cursor desteği henüz yok.</li>
+                  </ul>
+                  <div class="section-inline-head computer-log-head"><h3 class="s-section-title">Son eylemler</h3><button type="button" class="s-btn" id="computerRefresh"><i class="fa-solid fa-rotate"></i> Yenile</button></div>
+                  <div class="computer-log" id="computerLog"><div class="notification-empty">Henüz eylem yok.</div></div>
                 </section>
 
                 <section class="settings-panel" data-settings-panel="browser">
@@ -1382,9 +1461,27 @@
       </button>
       <button id="contextOpenTerminal">
         <i class="fa-solid fa-terminal"></i> Terminal aç</button
+      ><div class="context-submenu-wrap">
+        <button type="button" data-open-in-toggle aria-haspopup="menu" aria-expanded="false"><i class="fa-solid fa-arrow-up-right-from-square"></i><span>Şurada aç</span><i class="fa-solid fa-chevron-right context-chevron"></i></button>
+        <div class="context-submenu" data-open-in-menu="project" role="menu" aria-label="Şurada aç"></div>
+      </div
+      ><div class="context-separator"></div
       ><button class="danger" id="contextRemoveProject">
         <i class="fa-solid fa-trash-can"></i> Listeden kaldır
       </button>
+    </div>
+    <div class="project-context-menu conversation-context-menu" id="conversationContextMenu" role="menu" aria-label="Sohbet işlemleri">
+      <button type="button" data-conv-action="pin"><i class="fa-solid fa-thumbtack"></i><span>Sabitle</span></button>
+      <button type="button" data-conv-action="rename"><i class="fa-regular fa-pen-to-square"></i><span>Yeniden adlandır</span><kbd>F2</kbd></button>
+      <button type="button" data-conv-action="archive"><i class="fa-solid fa-box-archive"></i><span>Arşivle</span></button>
+      <div class="context-separator"></div>
+      <div class="context-submenu-wrap">
+        <button type="button" data-open-in-toggle aria-haspopup="menu" aria-expanded="false"><i class="fa-solid fa-arrow-up-right-from-square"></i><span>Şurada aç</span><i class="fa-solid fa-chevron-right context-chevron"></i></button>
+        <div class="context-submenu" data-open-in-menu="conversation" role="menu" aria-label="Şurada aç"></div>
+      </div>
+      <button type="button" data-conv-action="copy-path"><i class="fa-regular fa-copy"></i><span>Proje yolunu kopyala</span></button>
+      <div class="context-separator"></div>
+      <button type="button" class="danger" data-conv-action="delete"><i class="fa-regular fa-trash-can"></i><span>Sohbeti sil</span></button>
     </div>
     <section class="terminal-drawer" id="terminalDrawer">
       <header>
@@ -1415,6 +1512,7 @@
         <div class="plugin-modal-icon" id="pluginModalIcon"></div>
         <h3 id="pluginModalTitle">Eklenti</h3>
         <p class="modal-copy" id="pluginModalCopy"></p>
+        <div class="plugin-modal-extra" id="pluginModalExtra" hidden></div>
         <div class="permission-list">
           <span
             ><i class="fa-solid fa-check"></i> Yalnızca izin verdiğin projelerde
@@ -1425,6 +1523,25 @@
           >
         </div>
         <button class="primary-button" id="confirmPlugin">Bağla</button>
+      </div>
+    </div>
+    <div class="modal-backdrop" id="skillEditorModal">
+      <div class="modal skill-editor" role="dialog" aria-labelledby="skillEditorTitle">
+        <button class="modal-close" data-close-modal="skillEditorModal" aria-label="Kapat"><i class="fa-solid fa-xmark"></i></button>
+        <p class="skill-editor-eyebrow" id="skillEditorEyebrow">SKILL</p>
+        <h3 id="skillEditorTitle">Yeni skill</h3>
+        <div class="skill-editor-grid">
+          <label class="skill-field"><span>Ad</span><input id="skillEditorName" maxlength="80" placeholder="Örn. Kod incelemesi" /></label>
+          <label class="skill-field" data-skill-only><span>Kullanım</span><select id="skillEditorMode" data-custom-select><option value="auto">Gerektiğinde (önerilir)</option><option value="always">Her koşuda</option></select></label>
+          <label class="skill-field skill-field-wide" data-skill-only><span>Ne zaman kullanılmalı?</span><input id="skillEditorDescription" maxlength="400" placeholder="Örn. Kullanıcı kod incelemesi veya PR değerlendirmesi istediğinde" /></label>
+          <label class="skill-field skill-field-wide"><span id="skillEditorBodyLabel">Talimatlar</span><textarea id="skillEditorBody" rows="12" spellcheck="false" placeholder="Adım adım ne yapılacağını yaz…"></textarea><small id="skillEditorCount">0 / 12000</small></label>
+        </div>
+        <div class="skill-editor-actions">
+          <button type="button" class="ghost-button danger-ghost" id="skillEditorDelete">Sil</button>
+          <span class="spacer"></span>
+          <button type="button" class="ghost-button" data-close-modal="skillEditorModal">Vazgeç</button>
+          <button type="button" class="primary-button" id="skillEditorSave">Kaydet</button>
+        </div>
       </div>
     </div>
     <div class="modal-backdrop" id="apiKeyModal">
@@ -1587,7 +1704,11 @@
     <script src="usage-analytics.js"></script>
     <script src="mcp-marketplace.js"></script>
     <script src="workbench.js"></script>
+    <script src="schedules.js"></script>
     <script src="comparison-progress.js"></script>
+    <script src="custom-select.js"></script>
+    <script src="chat-navigator.js"></script>
     <script src="app.js"></script>
+    <script src="skills-settings.js"></script>
   </body>
 </html>

@@ -28,19 +28,31 @@ function renderMessageAvatar(role, engineId = activeEngine) {
   return engine ? renderEngineLogo(engine) : '<i class="fa-solid fa-robot" aria-hidden="true"></i>';
 }
 
+// The browser is configured in Settings → Tarayıcı, so it stays out of the plugin store (store:false).
 const plugins = [
-  { id:"browser", name:"Tarayıcı", icon:"fa-solid fa-globe", auth:"local", ready:true, description:"Tüm modeller için güvenli web tarayıcısı" },
-  { id:"github", name:"GitHub", icon:"fa-brands fa-github", auth:"github-cli", ready:true, description:"Kod, issue ve pull request'ler" },
-  { id:"nvidia", name:"NVIDIA API", icon:"fa-solid fa-microchip", auth:"opencode-provider", ready:true, description:"Ücretsiz NVIDIA modellerini OpenCode ajanında kullan" },
-  { id:"canva", name:"Canva", icon:"fa-solid fa-palette", auth:"browser", ready:true, url:"https://www.canva.com/login/", description:"Canva hesabına varsayılan tarayıcında giriş yap" },
-  { id:"figma", name:"Figma", icon:"fa-brands fa-figma", auth:"config", ready:false, description:"Tasarım dosyaları ve prototipler" },
-  { id:"notion", name:"Notion", icon:"fa-solid fa-n", auth:"config", ready:false, description:"Belgeler ve proje bilgisi" },
-  { id:"drive", name:"Google Drive", icon:"fa-brands fa-google-drive", auth:"browser", ready:true, url:"https://drive.google.com/drive/my-drive", description:"Drive dosyalarını güvenli tarayıcıda kullan" },
-  { id:"slack", name:"Slack", icon:"fa-brands fa-slack", auth:"config", ready:false, description:"Kanallar ve ekip iletişimi" },
-  { id:"supabase", name:"Supabase", icon:"fa-solid fa-database", auth:"config", ready:false, description:"Veritabanı ve backend araçları" },
-  { id:"cloudflare", name:"Cloudflare", icon:"fa-brands fa-cloudflare", auth:"cloudflare-token", ready:true, description:"Hesap, alan adı, plan ve nameserver durumunu güvenle izle" },
-  { id:"vercel", name:"Vercel", icon:"fa-solid fa-caret-up", auth:"config", ready:false, description:"Önizleme ve production dağıtımları" }
+  { id:"browser", name:"Tarayıcı", icon:"fa-solid fa-globe", auth:"local", ready:true, store:false, description:"Tüm modeller için güvenli web tarayıcısı" },
+  { id:"github", name:"GitHub", publisher:"GitHub", category:"dev", color:"#24292f", icon:"fa-brands fa-github", auth:"github-cli", ready:true, featured:true, description:"Kod, issue ve pull request’leri ajanlarına aç; gh CLI oturumunu kullanır." },
+  { id:"figma", name:"Figma", publisher:"Figma", category:"design", color:"#a259ff", icon:"fa-brands fa-figma", auth:"mcp-remote", ready:true, featured:true, description:"Tasarımları, bileşenleri ve Dev Mode bağlamını ajanlara ver." },
+  { id:"notion", name:"Notion", publisher:"Notion", category:"productivity", color:"#37352f", icon:"fa-brands fa-notion", auth:"mcp-remote", ready:true, featured:true, description:"Sayfaları ve veritabanlarını ara, oku, güncelle." },
+  { id:"linear", name:"Linear", publisher:"Linear", category:"productivity", color:"#5e6ad2", icon:"fa-solid fa-circle-half-stroke", logo:"assets/plugins/linear.svg", auth:"mcp-remote", ready:true, description:"Issue, proje ve döngüleri yönet; yeni issue aç." },
+  { id:"slack", name:"Slack", publisher:"Slack", category:"productivity", color:"#4a154b", icon:"fa-brands fa-slack", auth:"mcp-remote", ready:true, description:"Kanalları ve mesajları ara, oku, mesaj gönder." },
+  { id:"sentry", name:"Sentry", publisher:"Sentry", category:"dev", color:"#362d59", icon:"fa-solid fa-bug", logo:"assets/plugins/sentry.svg", auth:"mcp-remote", ready:true, description:"Hataları ve olayları incele, kök nedeni bul." },
+  { id:"vercel", name:"Vercel", publisher:"Vercel", category:"cloud", color:"#111111", icon:"fa-solid fa-caret-up", logo:"assets/plugins/vercel.svg", auth:"mcp-remote", ready:true, description:"Projeler, dağıtımlar ve build logları." },
+  { id:"cloudflare", name:"Cloudflare", publisher:"Cloudflare", category:"cloud", color:"#f38020", icon:"fa-brands fa-cloudflare", auth:"cloudflare-token", ready:true, description:"Hesap, alan adı, plan ve nameserver durumunu salt okunur izle." },
+  { id:"supabase", name:"Supabase", publisher:"Supabase", category:"data", color:"#3ecf8e", icon:"fa-solid fa-database", logo:"assets/plugins/supabase.svg", auth:"mcp-remote", ready:true, description:"Tablolar, migration, SQL ve loglar." },
+  { id:"neon", name:"Neon", publisher:"Neon", category:"data", color:"#00e599", icon:"fa-solid fa-bolt", logo:"assets/plugins/neon.svg", auth:"mcp-remote", ready:true, description:"Postgres projeleri, dallar ve şemalar; SQL çalıştır." },
+  { id:"stripe", name:"Stripe", publisher:"Stripe", category:"data", color:"#635bff", icon:"fa-brands fa-stripe-s", auth:"mcp-remote", ready:true, description:"Müşteri, ödeme ve abonelik verilerini sorgula." },
+  { id:"huggingface", name:"Hugging Face", publisher:"Hugging Face", category:"ai", color:"#ff9d00", icon:"fa-brands fa-hugging-face", auth:"mcp-remote", ready:true, description:"Model, veri kümesi, Space ve makale ara." },
+  { id:"nvidia", name:"NVIDIA API", publisher:"NVIDIA", category:"ai", color:"#76b900", icon:"fa-solid fa-microchip", logo:"assets/engines/nvidia.svg", auth:"opencode-provider", ready:true, description:"Ücretsiz NVIDIA modellerini OpenCode ajanında kullan." },
+  { id:"canva", name:"Canva", publisher:"Canva", category:"design", color:"#00c4cc", icon:"fa-solid fa-palette", logo:"assets/plugins/canva.svg", logoTile:true, auth:"browser", ready:true, url:"https://www.canva.com/login/", description:"Canva hesabına varsayılan tarayıcında giriş yap." },
+  { id:"drive", name:"Google Drive", publisher:"Google", category:"productivity", color:"#1a73e8", icon:"fa-brands fa-google-drive", auth:"browser", ready:true, url:"https://drive.google.com/drive/my-drive", description:"Drive dosyalarını güvenli tarayıcıda kullan." },
+  { id:"playwright", name:"Playwright", publisher:"Microsoft", category:"dev", color:"#2ead33", icon:"fa-solid fa-masks-theater", auth:"mcp-local", ready:true, description:"İzole tarayıcı otomasyonu ve erişilebilirlik ağacı araçları." },
+  { id:"filesystem", name:"Dosya sistemi", publisher:"Model Context Protocol", category:"dev", color:"#475569", icon:"fa-regular fa-folder-open", logo:"assets/plugins/modelcontextprotocol.svg", auth:"mcp-local", ready:true, description:"Yalnızca seçili proje klasöründe dosya okuma ve yazma." },
+  { id:"memory", name:"Hafıza", publisher:"Model Context Protocol", category:"ai", color:"#7c3aed", icon:"fa-solid fa-brain", logo:"assets/plugins/modelcontextprotocol.svg", auth:"mcp-local", ready:true, description:"Projeler arasında yapılandırılmış bilgi grafiği hafızası." },
+  { id:"sequential-thinking", name:"Adım adım düşünme", publisher:"Model Context Protocol", category:"ai", color:"#0ea5e9", icon:"fa-solid fa-list-ol", logo:"assets/plugins/modelcontextprotocol.svg", auth:"mcp-local", ready:true, description:"Karmaşık görevlerde kontrollü, aşamalı problem çözme." }
 ];
+const pluginCategories = [["all", "Tümü"], ["dev", "Geliştirme"], ["design", "Tasarım"], ["productivity", "Verimlilik"], ["data", "Veri ve ödeme"], ["cloud", "Bulut"], ["ai", "Yapay zekâ"]];
+let pluginStoreTab = "discover", pluginStoreCategory = "all", pluginStoreQuery = "";
 
 let activeEngine = "codex";
 let selectedAgentId = agentRegistry.normalizeAgentId(localStorage.getItem("agenthub:agent") || "auto");
@@ -89,7 +101,18 @@ try { storedPluginIds = JSON.parse(localStorage.getItem("agenthub:plugins") || "
 // Browser-based services are never considered connected from local UI state.
 // Only provider/CLI status checks may produce a connected badge.
 const connectedPlugins = new Set(storedPluginIds.filter((id) => ["browser", "github", "nvidia", "cloudflare"].includes(id)));
+const SEND_ICON = '<svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12 19 5l-4 14-3.2-5.8L5 12Z"/><path d="m11.8 13.2 3-3"/></svg>';
+const SEND_ICON_STOP = '<svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor"/></svg>';
 const availableModels = {};
+// When each engine's model list was fetched; lists older than this are re-read so new models appear.
+const availableModelsAt = {};
+const MODEL_LIST_TTL_MS = 10 * 60 * 1000;
+function expireModelList(engineId) {
+  if (!availableModelsAt[engineId] || Date.now() - availableModelsAt[engineId] > MODEL_LIST_TTL_MS) {
+    delete availableModels[engineId];
+    delete availableModelsAt[engineId];
+  }
+}
 let unavailableModels = {};
 try { unavailableModels = JSON.parse(localStorage.getItem("agenthub:unavailable-models") || "{}"); } catch { unavailableModels = {}; }
 let userSettings = {};
@@ -100,6 +123,7 @@ const defaultSettings = {
   localHistory: true,
   homepage: "https://www.google.com",
   tips: true,
+  autoUpdateClis: true,
   windowRestore: "default",
   systemNotifications: true,
   warningNotifications: false,
@@ -107,6 +131,7 @@ const defaultSettings = {
   completionSound: false,
   theme: "dark",
   compactSidebar: false,
+  showChangesSummary: true,
   restoreProject: true,
   autoMemory: true,
   defaultAgent: "auto",
@@ -138,7 +163,8 @@ const defaultShortcuts = Object.freeze({
   toggleTerminal: "Ctrl+`",
   toggleSubagents: "Ctrl+Shift+A",
   openSettings: "Ctrl+,",
-  openNotifications: "Ctrl+Shift+B"
+  openNotifications: "Ctrl+Shift+B",
+  toggleSidebar: "Ctrl+B"
 });
 Object.assign(defaultSettings, {
   inAppNotifications: true,
@@ -232,7 +258,6 @@ const comparisonProgress = window.createComparisonProgress({
 let multiAiCancelled = false;
 let multiAiCurrentRun = "";
 let collapsedProjectIds = new Set();
-const expandedConversationArchives = new Set();
 try {
   const savedCollapsedProjects = JSON.parse(localStorage.getItem("agenthub:collapsed-projects") || "[]");
   if (Array.isArray(savedCollapsedProjects)) collapsedProjectIds = new Set(savedCollapsedProjects.map(String));
@@ -310,6 +335,8 @@ function toast(message, type = "success") {
       if (window.Notification?.permission === "granted") new Notification("TaxCLI", { body: message });
     } catch { /* ignore */ }
   }
+  // Errors also land in the in-app notification history.
+  if (type === "error") pushNotification({ type: "error", title: "İşlem hatası", message, dedupeKey: `error:${String(message).slice(0, 90)}` });
 }
 
 function persistUsage() {
@@ -433,7 +460,7 @@ function refreshUsageUi() {
   fill("profileTokenHint", tokens.toLocaleString("tr-TR"));
   fill("profileProjectHint", String(projectCount));
   const days = $("#usagePeriod")?.value || "30";
-  const provider = $("#usageProviderFilter")?.value || "all";
+  const provider = usageProvider || "all";
   const from = days === "all" ? undefined : new Date(Date.now() - Number(days) * 86400000).toISOString();
   const state = usageTracker.getState();
   const filteredState = provider === "all" ? state : { ...state, legacy: {}, runs: state.runs.filter((run) => run.engineId === provider) };
@@ -443,14 +470,12 @@ function refreshUsageUi() {
   const billingTotal = report.summary.billingByUnit.length
     ? report.summary.billingByUnit.map((item) => `${item.amount.toFixed(2)} ${item.unit}${item.quality === "estimated" ? " ≈" : ""}`).join(" + ")
     : "—";
+  const allProviders = provider === "all";
   const cards = [
-    { label: "Kullanım süresi", value: formatHours(totalMs) },
-    { label: "Açılan projeler", value: String(projectCount) },
-    { label: "Ajan çalıştırma", value: String(report.summary.runCount || runs) },
-    { label: "Toplam token", value: Number(report.summary.totalTokens || tokens).toLocaleString("tr-TR") },
-    { label: "Kredi / maliyet", value: billingTotal },
-    { label: "Başarı", value: report.summary.successRate == null ? "—" : `%${Math.round(report.summary.successRate * 100)}` },
-    { label: "Dosya değişikliği", value: String(report.summary.fileEdits || edits) }
+    { label: "Ajan çalıştırma", value: String(report.summary.runCount || (allProviders ? runs : 0)) },
+    { label: "Toplam token", value: Number(report.summary.totalTokens || (allProviders ? tokens : 0)).toLocaleString("tr-TR") },
+    { label: "Başarı oranı", value: report.summary.successRate == null ? "—" : `%${Math.round(report.summary.successRate * 100)}` },
+    { label: allProviders ? "Kullanım süresi" : "Dosya değişikliği", value: allProviders ? formatHours(totalMs) : String(report.summary.fileEdits || 0) }
   ];
   const html = cards.map((c) => `<div class="stat-card"><strong>${escapeHtml(c.value)}</strong><small>${escapeHtml(c.label)}</small></div>`).join("");
   if (grid) grid.innerHTML = html;
@@ -576,22 +601,132 @@ function renderCursorUsageCard(cursor = {}) {
   </article>`;
 }
 
-async function refreshProviderUsage(force = false) {
+let providerUsageResult = null;
+let providerUsageError = "";
+let usageProvider = localStorage.getItem("taxcli:usage-provider") || "all";
+const usageDashboards = {
+  codex: "https://chatgpt.com/codex/settings/usage",
+  claude: "https://claude.ai/settings/usage",
+  cursor: "https://cursor.com/dashboard/spending",
+  copilot: "https://github.com/settings/copilot",
+  gemini: "https://aistudio.google.com/usage",
+  nvidia: "https://build.nvidia.com"
+};
+
+function renderLimitBars(windows = []) {
+  return windows.map((window) => {
+    const remainingPercent = Math.max(0, Math.min(100, Number(window.remainingPercent) || 0));
+    const rounded = Math.round(remainingPercent);
+    const level = providerRemainingLevel(remainingPercent);
+    return `<div class="provider-limit"><div class="provider-limit-row"><strong title="${escapeHtml(window.name)}">${escapeHtml(window.name)}</strong><span class="${level}">%${rounded} kaldı</span></div><progress class="provider-meter ${level}" max="100" value="${remainingPercent}" aria-label="%${rounded} kullanım hakkı kaldı"></progress><small>${escapeHtml(formatProviderReset(window.resetsAt))}</small></div>`;
+  }).join("");
+}
+
+function renderClaudeUsageCard(claude = {}) {
+  const identity = [claude.planType, claude.rateLimitTier && String(claude.rateLimitTier).replace(/^default_/, "").replaceAll("_", " ")].filter(Boolean).join(" · ") || "Claude Code hesabı";
+  const extra = claude.extra?.enabled ? `<div class="provider-usage-meta"><span>Ek kullanım açık${claude.extra.usedCredits != null ? ` · ${claude.extra.usedCredits.toLocaleString("tr-TR")} kredi` : ""}${claude.extra.monthlyLimit != null ? ` / ${claude.extra.monthlyLimit.toLocaleString("tr-TR")}` : ""}</span></div>` : "";
+  return `<article class="provider-usage-card">
+    <div class="provider-usage-head"><img src="assets/engines/claude.svg" alt=""><span><strong>Claude Code</strong><small>${escapeHtml(identity)}</small></span><em class="provider-state ${claude.available ? "ok" : ""}">${claude.available ? "Canlı" : claude.authenticated ? "Alınamadı" : "Bağlı değil"}</em></div>
+    ${renderLimitBars(claude.windows) || `<p class="provider-usage-note">${escapeHtml(claude.message || "Claude limit bilgisi bulunamadı.")}</p>`}
+    ${extra}
+  </article>`;
+}
+
+function renderGenericUsageCard(engine) {
+  const info = detected.find((item) => item.id === engine.id) || {};
+  const state = info.authenticated ? "Bağlı" : info.installed ? "Giriş yok" : "CLI yok";
+  return `<article class="provider-usage-card">
+    <div class="provider-usage-head">${renderEngineLogo(engine)}<span><strong>${escapeHtml(engine.name)}</strong><small>${escapeHtml(info.detail || "Hesap bilgisi yok")}</small></span><em class="provider-state ${info.authenticated ? "ok" : ""}">${state}</em></div>
+    <p class="provider-usage-note">${escapeHtml(engine.name)} kalan limitini komut satırı üzerinden paylaşmıyor. Aşağıda bu cihazdan yapılan kullanım gösterilir${usageDashboards[engine.id] ? "; resmî limitler için sağlayıcı panelini açabilirsin" : ""}.</p>
+  </article>`;
+}
+
+function providerHeadline(engineId) {
+  const result = providerUsageResult || {};
+  const windows = engineId === "codex"
+    ? (result.codex?.buckets || []).flatMap((bucket) => [bucket.primary, bucket.secondary]).filter(Boolean)
+    : engineId === "claude" ? (result.claude?.windows || []) : [];
+  if (windows.length) {
+    const lowest = Math.min(...windows.map((window) => Number(window.remainingPercent) || 0));
+    return { text: `%${Math.round(lowest)} kaldı`, level: providerRemainingLevel(lowest) };
+  }
+  const info = detected.find((item) => item.id === engineId) || {};
+  return { text: info.authenticated ? "Bağlı" : info.installed ? "Giriş yok" : "Kurulu değil", level: info.authenticated ? "ok" : "" };
+}
+
+function renderUsageProviderTabs() {
+  const host = $("#usageProviderTabs");
+  if (!host) return;
+  host.innerHTML = `<button type="button" role="tab" class="${usageProvider === "all" ? "active" : ""}" aria-selected="${usageProvider === "all"}" data-usage-provider="all"><i class="fa-solid fa-layer-group"></i><span>Tümü</span></button>` + engines.map((engine) => {
+    const headline = providerHeadline(engine.id);
+    return `<button type="button" role="tab" class="${usageProvider === engine.id ? "active" : ""}" aria-selected="${usageProvider === engine.id}" data-usage-provider="${engine.id}">${renderEngineLogo(engine)}<span>${escapeHtml(engine.name)}</span><em class="${headline.level}">${escapeHtml(headline.text)}</em></button>`;
+  }).join("");
+  host.querySelectorAll("[data-usage-provider]").forEach((button) => button.addEventListener("click", () => {
+    usageProvider = button.dataset.usageProvider;
+    localStorage.setItem("taxcli:usage-provider", usageProvider);
+    renderProviderUsage();
+    refreshUsageUi();
+  }));
+}
+
+function renderProviderUsage() {
+  renderUsageProviderTabs();
   const grid = $("#providerUsageGrid");
-  if (!grid || providerUsageLoading) return;
-  if (!force && providerUsageLoadedAt && Date.now() - providerUsageLoadedAt < 60000) return;
+  if (!grid) return;
+  if (providerUsageLoading && !providerUsageResult) {
+    grid.innerHTML = '<div class="provider-usage-card loading"><i class="fa-solid fa-spinner fa-spin"></i><span>Servis limitleri yükleniyor…</span></div>';
+    return;
+  }
+  if (providerUsageError) {
+    grid.innerHTML = `<div class="provider-usage-card loading"><i class="fa-solid fa-circle-exclamation"></i><span>${escapeHtml(providerUsageError)}</span></div>`;
+    return;
+  }
+  const result = providerUsageResult || {};
+  const cardFor = (engine) => engine.id === "codex" ? renderCodexUsageCard(result.codex)
+    : engine.id === "claude" ? renderClaudeUsageCard(result.claude)
+    : engine.id === "cursor" ? renderCursorUsageCard(result.cursor)
+    : renderGenericUsageCard(engine);
+  if (usageProvider === "all") {
+    grid.innerHTML = ["codex", "claude", "cursor"].map((id) => cardFor(engines.find((engine) => engine.id === id))).join("");
+    grid.classList.remove("single");
+  } else {
+    const engine = engines.find((item) => item.id === usageProvider) || engines[0];
+    const link = usageDashboards[engine.id] && engine.id !== "cursor" ? `<button class="s-btn provider-dashboard" type="button" data-open-usage-url="${escapeHtml(usageDashboards[engine.id])}"><i class="fa-solid fa-arrow-up-right-from-square"></i> ${escapeHtml(engine.name)} kullanım panelini aç</button>` : "";
+    grid.innerHTML = cardFor(engine) + link;
+    grid.classList.add("single");
+  }
+  grid.querySelectorAll("[data-open-usage-url]").forEach((button) => button.addEventListener("click", () => window.agentHub.openExternal(button.dataset.openUsageUrl).catch((error) => toast(error.message, "error"))));
+}
+
+async function refreshProviderUsage(force = false) {
+  if (!$("#providerUsageGrid") || providerUsageLoading) return;
+  if (!force && providerUsageLoadedAt && Date.now() - providerUsageLoadedAt < 60000) return renderProviderUsage();
   providerUsageLoading = true;
-  grid.innerHTML = `<div class="provider-usage-card loading"><i class="fa-solid fa-spinner fa-spin"></i><span>Servis limitleri yükleniyor...</span></div>`;
+  renderProviderUsage();
   try {
-    const result = await window.agentHub.getProviderUsage();
+    providerUsageResult = await window.agentHub.getProviderUsage();
+    providerUsageError = "";
     providerUsageLoadedAt = Date.now();
-    grid.innerHTML = `${renderCodexUsageCard(result?.codex)}${renderCursorUsageCard(result?.cursor)}`;
   } catch (error) {
-    grid.innerHTML = `<div class="provider-usage-card loading"><i class="fa-solid fa-circle-exclamation"></i><span>${escapeHtml(error.message || "Limit bilgileri alınamadı.")}</span></div>`;
+    providerUsageError = error.message || "Limit bilgileri alınamadı.";
   } finally {
     providerUsageLoading = false;
+    renderProviderUsage();
   }
-  if (type === "error") pushNotification({ type: "error", title: "İşlem hatası", message, dedupeKey: `error:${String(message).slice(0, 90)}` });
+}
+
+/** Enabled skills sent with every agent run (see electron/skills.js). */
+function activeSkillsPayload() {
+  const library = Array.isArray(userSettings.skillLibrary) ? userSettings.skillLibrary : [];
+  return library.filter((skill) => skill && skill.enabled !== false)
+    .map(({ name, description, mode, instructions }) => ({ name, description, mode, instructions }));
+}
+
+/** Rules text for runs: enabled rules from the rule list (legacy rulesText otherwise). */
+function composeRulesText() {
+  if (!Array.isArray(userSettings.ruleList)) return String(userSettings.rulesText || "");
+  const active = userSettings.ruleList.filter((rule) => rule && rule.enabled !== false && String(rule.text || "").trim());
+  return active.map((rule) => `${active.length > 1 ? `## ${rule.title || "Kural"}\n` : ""}${String(rule.text).trim()}`).join("\n\n");
 }
 
 function resolveSelectedAgent(prompt = "") {
@@ -767,6 +902,17 @@ function renderContextChips() {
 }
 
 async function setApprovalMode(next, { skipConfirm = false } = {}) {
+  if (next === "auto" && !skipConfirm && localStorage.getItem("taxcli:auto-approval-ack") !== "1") {
+    if (!(await askUserConfirmation({
+      title: "Otomatik onay modu açılsın mı?",
+      message: "TaxCLI her görevde modu kendisi seçer: soru ve analizlerde ajan yalnızca okur; düzeltme, ekleme gibi değişiklik isteklerinde proje içindeki düzenlemelere izin verir; ne istendiği belirsizse her işlemde sorar.",
+      note: "Değişiklik isteklerinde Düzenlemeleri onayla moduyla aynı izinler kullanılır. Seçim yeni başlatılan görevlere uygulanır.",
+      confirmLabel: "Otomatik modu aç",
+      tone: "info",
+      icon: "fa-solid fa-wand-magic-sparkles"
+    }))) return;
+    localStorage.setItem("taxcli:auto-approval-ack", "1");
+  }
   if (next === "auto_edit" && !skipConfirm && !(await askUserConfirmation({
     title: "Otomatik düzenleme etkinleştirilsin mi?",
     message: "Seçili ajan proje içindeki dosyaları düzenleyip normal proje komutlarını çalıştırabilecek. Codex ek erişim isteklerini otomatik güvenlik incelemesine yönlendirecek.",
@@ -1650,7 +1796,7 @@ async function startAgentAndWait({
     browserSession: true,
     browserUrl: browserUrlForModel(getBrowserCurrentUrl()),
     rules: userSettings.rulesText || "",
-    skillsPaths: userSettings.skillsPaths || "",
+    skillsPaths: userSettings.skillsPaths || "", skills: activeSkillsPayload(),
     allowShell: userSettings.allowShell !== false,
     allowMcp: Boolean(userSettings.allowMcp),
     mcpConfig: userSettings.mcpConfig || "",
@@ -2035,15 +2181,21 @@ function showSettingsSection(section = "general") {
     const general = document.querySelector('[data-settings-panel="general"]');
     if (general) general.classList.add("active");
   }
+  // The destructive "clear all data" action belongs to General, not under every panel.
+  const footer = $(".settings-footer");
+  if (footer) footer.hidden = found && id !== "general";
   const content = $(".settings-content");
   if (content) content.scrollTop = 0;
   if (id === "mobile") refreshMobileAccessStatus();
+  if (id === "computer") refreshComputerControl();
   if (id === "usage") refreshProviderUsage();
   if (id === "recovery") refreshSnapshots();
   if (id === "queue") refreshTaskQueue();
   if (id === "git-center") refreshGitCenter();
   if (id === "security") refreshSecurityCenter().catch((error) => toast(`Güvenlik merkezi açılamadı: ${error.message}`, "error"));
-  if (id === "plugins") renderMcpMarketplace();
+  if (id === "plugins") renderSettingsPlugins();
+  if (id === "tools") renderMcpMarketplace();
+  if (id === "archive") renderArchivedConversations();
 }
 
 function showView(view) {
@@ -2073,13 +2225,15 @@ function showView(view) {
     if (!detected.length) detectEngines(true).then(renderOfficeHub).catch(() => {});
   }
   if (view === "workbench") window.TaxCliWorkbench?.refresh().catch((error) => toast(error.message, "error"));
+  if (view === "schedules") renderSchedules();
+  if (view === "plugins") renderPlugins();
 }
 
 function renderSettingsPlugins() {
   const host = $("#settingsPluginsList");
   if (!host) return;
-  host.innerHTML = plugins.map((plugin) => {
-    const on = connectedPlugins.has(plugin.id);
+  host.innerHTML = plugins.filter((plugin) => plugin.store !== false).map((plugin) => {
+    const on = isPluginInstalled(plugin);
     const badge = on ? "Bağlı" : plugin.ready ? "Hazır" : "Yakında";
     return `<div class="plugin-settings-item">
       <span class="psi-icon"><i class="${plugin.icon}"></i></span>
@@ -2359,6 +2513,22 @@ function shortPath(filePath) {
   const parts = String(filePath || "").replace(/\\/g, "/").split("/");
   if (parts.length <= 2) return parts.join("/");
   return `${parts.slice(0, 1).join("/")}/…/${parts.slice(-2).join("/")}`;
+}
+
+function splitChangePath(filePath) {
+  const parts = String(filePath || "").replace(/\\/g, "/").split("/").filter(Boolean);
+  const name = parts.pop() || String(filePath || "");
+  // Two parent folders are enough context; long run-folder names are trimmed by CSS.
+  const dir = parts.length ? `${parts.length > 2 ? "…/" : ""}${parts.slice(-2).join("/")}` : "";
+  return { name, dir };
+}
+
+function changeFileIcon(name) {
+  const extension = String(name || "").split(".").pop().toLowerCase();
+  if (["js", "mjs", "cjs", "ts", "tsx", "jsx", "py", "rs", "go", "java", "cs", "cpp", "c", "h", "rb", "php", "sh", "ps1"].includes(extension)) return "fa-file-code";
+  if (["png", "jpg", "jpeg", "gif", "webp", "svg", "ico"].includes(extension)) return "fa-file-image";
+  if (["md", "txt", "rst"].includes(extension)) return "fa-file-lines";
+  return "fa-file";
 }
 
 function countDiffStats(diffText) {
@@ -3088,23 +3258,29 @@ function renderChangesSummary(container) {
   parts.summary.hidden = false;
   parts.summary.innerHTML = `
     <div class="changes-head">
-      <div class="changes-title"><i class="fa-solid fa-pen-to-square"></i><strong>Düzenlenen</strong>
-        <span class="file-count">${files.length} dosya</span>
+      <span class="changes-icon" aria-hidden="true"><i class="fa-solid fa-code-compare"></i></span>
+      <div class="changes-title"><strong>${files.length} dosya düzenlendi</strong>
         <span class="diff-stats">${totalAdded ? `<em class="add">+${totalAdded}</em>` : ""}${totalRemoved ? `<em class="del">-${totalRemoved}</em>` : ""}</span>
       </div>
-      <button type="button" class="changes-review" data-review-toggle aria-expanded="false">İncele</button>
+      <button type="button" class="changes-review" data-review-toggle aria-expanded="false"><i class="fa-solid fa-eye" aria-hidden="true"></i>İncele</button>
     </div>
     <div class="changes-list">
-      ${visible.map((file) => `
-        <button type="button" class="change-file" data-change-path="${escapeHtml(file.path)}" aria-expanded="false">
-          <span title="${escapeHtml(file.path)}">${escapeHtml(shortPath(file.path))}</span>
+      ${visible.map((file) => {
+        const { name, dir } = splitChangePath(file.path);
+        return `
+        <button type="button" class="change-file" data-change-path="${escapeHtml(file.path)}" aria-expanded="false" title="${escapeHtml(file.path)}">
+          <i class="fa-regular ${changeFileIcon(name)} change-file-icon" aria-hidden="true"></i>
+          <span class="change-file-name">${escapeHtml(name)}</span>
+          ${dir ? `<span class="change-file-dir">${escapeHtml(dir)}</span>` : ""}
           <span class="diff-stats">${file.added ? `<em class="add">+${file.added}</em>` : ""}${file.removed ? `<em class="del">-${file.removed}</em>` : ""}</span>
-        </button>`).join("")}
+        </button>`;
+      }).join("")}
       ${hiddenCount ? `<button type="button" class="change-more" data-review-toggle>${hiddenCount} dosya daha · hepsini incele <i class="fa-solid fa-chevron-down"></i></button>` : ""}
     </div>
     <div class="changes-detail" hidden></div>`;
 
   const detail = parts.summary.querySelector(".changes-detail");
+  const syncExpanded = () => parts.summary.classList.toggle("expanded", !detail.hidden);
   const clearActive = () => {
     parts.summary.querySelectorAll(".change-file.active, .changes-review.active").forEach((el) => {
       el.classList.remove("active");
@@ -3117,6 +3293,7 @@ function renderChangesSummary(container) {
     parts.summary.dataset.activePath = "";
     parts.summary.dataset.mode = "";
     clearActive();
+    syncExpanded();
   };
   const openFile = (path, button) => {
     const file = parts.state.files.get(path);
@@ -3133,6 +3310,7 @@ function renderChangesSummary(container) {
     detail.hidden = false;
     detail.innerHTML = renderFileDiffPanel(file, 120);
     bindDiffCards(detail);
+    syncExpanded();
   };
   const openAll = (button) => {
     if (!detail.hidden && parts.summary.dataset.mode === "all") {
@@ -3147,6 +3325,7 @@ function renderChangesSummary(container) {
     detail.hidden = false;
     detail.innerHTML = files.map((file) => renderFileDiffPanel(file, 100)).join("");
     bindDiffCards(detail);
+    syncExpanded();
   };
 
   parts.summary.querySelectorAll("[data-change-path]").forEach((button) => {
@@ -3207,7 +3386,8 @@ function labelComparisonOutput(content, variantId, label) {
 function setRunning(running, statusText = "") {
   isRunning = running;
   $("#sendButton").classList.toggle("running", running);
-  $("#sendButton").textContent = running ? "■" : "↑";
+  $("#sendButton").innerHTML = running ? SEND_ICON_STOP : SEND_ICON;
+  $("#sendButton").setAttribute("aria-label", running ? "Durdur" : "Gönder");
   $("#sendButton").title = running ? "Durdur" : "Gönder";
   $("#runStatus").textContent = statusText || (running ? "Çalışıyor…" : "");
   renderProjects();
@@ -3322,6 +3502,7 @@ function updateConversationTitleUi(projectPath = $("#projectPath").value) {
 function renderConversations() {
   updateConversationTitleUi();
   renderProjects();
+  renderArchivedConversations();
 }
 
 async function activateConversation(conversationId) {
@@ -3943,6 +4124,7 @@ function readyComparisonEngines() {
 }
 
 async function loadComparisonModels(engineId) {
+  expireModelList(engineId);
   if (["codex", "opencode", "nvidia"].includes(engineId) || !availableModels[engineId]?.length) {
     let live = [];
     try { live = await window.agentHub.listModels(engineId); } catch { live = []; }
@@ -4800,7 +4982,7 @@ async function startMultiAiComparison({ prompt, outgoingImages = [] }) {
           effort: selectedEffortFor(variant.model, variant.engineId, agentResolution.resolvedId), routingPolicy,
           experimentalEffort: Boolean(userSettings.experimentalEffort), autoSnapshot: Boolean(userSettings.autoSnapshot),
           useWorktrees: false, worktreeBase: userSettings.worktreeBase || "main", browserSession: false, browserUrl: "",
-          rules: userSettings.rulesText || "", skillsPaths: userSettings.skillsPaths || "",
+          rules: userSettings.rulesText || "", skillsPaths: userSettings.skillsPaths || "", skills: activeSkillsPayload(),
           allowShell: userSettings.allowShell !== false, allowMcp: Boolean(userSettings.allowMcp), mcpConfig: userSettings.mcpConfig || "",
           useMemory: userSettings.useMemory !== false, indexIgnore: userSettings.indexIgnore !== false,
           debugStream: Boolean(userSettings.debugStream), comparisonMode: true
@@ -5001,7 +5183,7 @@ async function startOfficeAgent(job, { member, prompt, runPath, phase, modelFall
   setThinking(container, "", { label: activityLabel });
   const runId = crypto.randomUUID();
   container.dataset.runId = runId;
-  const readOnlyWorker = ["security", "researcher", "reviewer"].includes(member.role);
+  const readOnlyWorker = phase === "worker" && officeRegistry.isReadOnlyRole(member.role);
   const runApproval = phase === "planning" || readOnlyWorker ? "plan" : approvalMode;
   const meta = {
     projectPath: job.projectPath,
@@ -5039,6 +5221,7 @@ async function startOfficeAgent(job, { member, prompt, runPath, phase, modelFall
     depth: phase === "worker" ? 1 : 0,
     chatgptAccountId: member.engineId === "codex" ? member.accountId || "" : "",
     agentId: officeAgentProfile(member.role, phase),
+    officePhase: phase,
     routingPrompt: job.prompt,
     prompt,
     history: [],
@@ -5055,7 +5238,7 @@ async function startOfficeAgent(job, { member, prompt, runPath, phase, modelFall
     browserSession: false,
     browserUrl: "",
     rules: userSettings.rulesText || "",
-    skillsPaths: userSettings.skillsPaths || "",
+    skillsPaths: userSettings.skillsPaths || "", skills: activeSkillsPayload(),
     allowShell: userSettings.allowShell !== false,
     allowMcp: phase === "planning" ? false : Boolean(userSettings.allowMcp),
     mcpConfig: userSettings.mcpConfig || "",
@@ -5098,17 +5281,41 @@ async function finishOfficeJob(job, { error = "" } = {}) {
 async function launchOfficeSynthesis(job) {
   if (job.synthesisStarted || job.cancelled) return;
   job.synthesisStarted = true;
-  updateOfficePhase(job, "Yönetici birleştiriyor…", `${job.results.length} çalışan çıktısı değerlendiriliyor.`);
+  updateOfficePhase(job, "Değişiklikler birleştiriliyor…", `${job.results.length} çalışanın dosya değişiklikleri ana projeyle karşılaştırılıyor.`);
   const managerOutput = officeOutput(job, job.manager.id);
   if (managerOutput) {
     managerOutput.innerHTML = "";
     managerOutput.classList.remove("assistant-stream");
   }
+  // TaxCLI applies disjoint worker edits itself (after a snapshot) and only
+  // hands real conflicts to the manager, instead of asking it to retype work.
+  let merge = null;
+  if (job.batchId && window.agentHub.mergeOfficeResults) {
+    try {
+      merge = await window.agentHub.mergeOfficeResults({
+        batchId: job.batchId,
+        apply: approvalMode !== "plan",
+        readOnlyWorkers: job.workers.filter((worker) => officeRegistry.isReadOnlyRole(worker.role)).map((worker) => worker.id)
+      });
+      job.merge = merge;
+      const summary = [
+        merge.applied?.length ? `${merge.applied.length} dosya ana projeye uygulandı` : "",
+        merge.pending?.length ? `${merge.pending.length} dosya salt okunur mod nedeniyle uygulanmadı` : "",
+        merge.conflicts?.length ? `${merge.conflicts.length} çakışma yöneticiye verildi` : ""
+      ].filter(Boolean).join(" · ");
+      if (summary) toast(`AI Ofisi: ${summary}${merge.snapshotId ? " (öncesinde snapshot alındı)" : ""}.`);
+    } catch (error) {
+      toast(`Çalışan değişiklikleri birleştirilemedi: ${error.message}`, "error");
+    }
+  }
+  if (job.cancelled) return;
+  updateOfficePhase(job, "Yönetici birleştiriyor…", `${job.results.length} çalışan çıktısı değerlendiriliyor.`);
   const prompt = officeRegistry.buildSynthesisPrompt({
     task: job.prompt,
     manager: job.manager,
     plan: job.plan,
-    results: job.results
+    results: job.results,
+    merge
   });
   try {
     const runId = await startOfficeAgent(job, { member: job.manager, prompt, runPath: job.projectPath, phase: "synthesis" });
@@ -5140,6 +5347,7 @@ async function launchOfficeWorkers(job) {
     return;
   }
   job.officeRoot = prepared.root;
+  job.batchId = prepared.batchId;
   updateOfficePhase(job, "Uzmanlar çalışıyor…", `${job.workers.length} alt ajan, en fazla 3 eşzamanlı çalışacak.`);
   const byId = new Map(prepared.variants.map((variant) => [variant.workerId, variant]));
   job.workerQueue = job.workers.map((worker) => ({ worker, variant: byId.get(worker.id) }));
@@ -5158,7 +5366,8 @@ function pumpOfficeWorkers(job) {
       continue;
     }
     const assignment = job.plan.assignments.find((item) => item.workerId === worker.id);
-    const prompt = officeRegistry.buildWorkerPrompt({ task: job.prompt, worker, assignment, managerName: job.manager.name, workspacePath: variant.projectPath });
+    const teammates = job.plan.assignments.map((item) => ({ ...item, name: job.team.find((member) => member.id === item.workerId)?.name || item.workerId }));
+    const prompt = officeRegistry.buildWorkerPrompt({ task: job.prompt, worker, assignment, managerName: job.manager.name, workspacePath: variant.projectPath, teammates });
     job.activeWorkerCount += 1;
     startOfficeAgent(job, { member: worker, prompt, runPath: variant.projectPath, phase: "worker" }).then(() => {
       job.workspaceByWorker.set(worker.id, variant.projectPath);
@@ -5212,7 +5421,8 @@ async function handleOfficeAgentFinished(meta, payload, container) {
   if (meta.officePhase === "planning") {
     updateOfficeMemberState(job, member.id, meta.officeError ? "error" : "done");
     job.plan = officeRegistry.parsePlan(answer, job.prompt, job.team);
-    setRichText(ensureAssistantParts(container).response, `${job.plan.summary}\n\n${job.plan.assignments.map((item) => `• ${job.team.find((worker) => worker.id === item.workerId)?.name || item.workerId}: ${item.task}`).join("\n")}`);
+    const planLines = job.plan.assignments.map((item) => `• ${job.team.find((worker) => worker.id === item.workerId)?.name || item.workerId}: ${item.task}${item.ownedPaths?.length ? ` _(${item.ownedPaths.join(", ")})_` : ""}`).join("\n");
+    setRichText(ensureAssistantParts(container).response, `${job.plan.fallback ? "⚠ Yöneticinin planı okunamadı; TaxCLI görevi rollere göre çakışmayacak biçimde böldü.\n\n" : ""}${job.plan.summary}\n\n${planLines}`);
     await launchOfficeWorkers(job);
     return;
   }
@@ -5489,7 +5699,7 @@ ${prompt}`;
       browserSession: false,
       browserUrl: "",
       rules: userSettings.rulesText || "",
-      skillsPaths: userSettings.skillsPaths || "",
+      skillsPaths: userSettings.skillsPaths || "", skills: activeSkillsPayload(),
       allowShell: userSettings.allowShell !== false,
       allowMcp: Boolean(userSettings.allowMcp),
       mcpConfig: userSettings.mcpConfig || "",
@@ -5833,13 +6043,83 @@ async function persistMcpMarketplaceConfig(nextConfig) {
 }
 
 function renderMcpMarketplace() {
-  const host = $("#mcpMarketplace");
-  if (!host) return;
-  const installed = new Set(mcpMarketplace.installedIds(userSettings.mcpConfig));
-  const riskLabels = { low: "Düşük risk", medium: "Dosya erişimi", high: "Ağ/tarayıcı erişimi" };
-  host.innerHTML = mcpMarketplace.catalog.map((item) => `<article class="mcp-store-card ${installed.has(item.id) ? "installed" : ""}"><div class="mcp-store-head"><span class="control-icon"><i class="fa-solid fa-cube"></i></span><div><strong>${escapeHtml(item.name)}</strong><small>Doğrulanmış yayıncı · ${escapeHtml(item.publisher)} · v${escapeHtml(item.version)}</small></div><em class="risk-${item.risk}">${riskLabels[item.risk]}</em></div><p>${escapeHtml(item.description)}</p><div class="mcp-permissions">${item.permissions.map((permission) => `<span>${escapeHtml(permission)}</span>`).join("")}</div><button class="s-btn ${installed.has(item.id) ? "" : "primary"}" data-mcp-toggle="${item.id}">${installed.has(item.id) ? "Kaldır" : "Ekle"}</button></article>`).join("");
-  $$('[data-mcp-toggle]').forEach((button) => button.addEventListener("click", async () => {
-    const item = mcpMarketplace.catalog.find((entry) => entry.id === button.dataset.mcpToggle);
+  const list = $("#mcpServerList");
+  if (!list) return;
+  let servers = {};
+  let configError = "";
+  try { servers = mcpMarketplace.parseConfig(userSettings.mcpConfig).mcpServers; } catch (error) { configError = error.message; }
+  const ids = Object.keys(servers);
+  const remoteUrl = (server) => (server?.args || []).find((arg) => /^https?:\/\//.test(String(arg))) || server?.url || "";
+  const enabled = Boolean(userSettings.allowMcp);
+  $("#toolsOverview").innerHTML = `<div class="tools-stat"><span class="tools-stat-icon"><i class="fa-solid fa-terminal"></i></span><span><strong>${userSettings.allowShell === false ? "Kapalı" : "Açık"}</strong><small>Komut satırı</small></span></div><div class="tools-stat"><span class="tools-stat-icon"><i class="fa-solid fa-server"></i></span><span><strong>${ids.length}</strong><small>MCP sunucusu</small></span></div><div class="tools-stat"><span class="tools-stat-icon ${enabled ? "ok" : ""}"><i class="fa-solid ${enabled ? "fa-circle-check" : "fa-circle-pause"}"></i></span><span><strong>${enabled ? "Etkin" : "Devre dışı"}</strong><small>MCP kullanımı</small></span></div>`;
+  list.innerHTML = configError
+    ? `<div class="s-card s-warning"><i class="fa-solid fa-triangle-exclamation"></i><span><strong>MCP yapılandırması okunamadı</strong><small>${escapeHtml(configError)} — Gelişmiş bölümünden JSON’u düzelt.</small></span></div>`
+    : ids.length ? `<div class="s-stack">${ids.map((id) => {
+      const server = servers[id] || {};
+      const catalogItem = mcpMarketplace.catalog.find((item) => item.id === id);
+      const plugin = plugins.find((item) => item.id === id);
+      const url = remoteUrl(server);
+      const detail = url || [server.command, ...(server.args || [])].filter(Boolean).join(" ");
+      return `<div class="s-row mcp-server-row">${pluginLogoHtml(plugin || { icon: "fa-solid fa-server" }, "sm")}<span class="s-row-copy"><strong>${escapeHtml(catalogItem?.name || id)} <em class="s-badge">${url ? "Uzak" : "Yerel"}</em>${catalogItem ? '<em class="s-badge ok">Doğrulanmış</em>' : '<em class="s-badge">Özel</em>'}</strong><small class="mono">${escapeHtml(detail.slice(0, 140))}</small></span><button class="s-btn danger-icon" type="button" data-mcp-remove="${escapeHtml(id)}" title="Kaldır" aria-label="${escapeHtml(id)} sunucusunu kaldır"><i class="fa-regular fa-trash-can"></i></button></div>`;
+    }).join("")}</div>`
+    : '<div class="s-empty"><i class="fa-solid fa-server"></i><strong>Henüz MCP sunucusu yok</strong><small>Önerilenlerden ekleyebilir veya kendi sunucunu tanımlayabilirsin.</small></div>';
+  list.querySelectorAll("[data-mcp-remove]").forEach((button) => button.addEventListener("click", async () => {
+    const id = button.dataset.mcpRemove;
+    if (plugins.some((plugin) => plugin.id === id && plugin.auth === "mcp-remote") && connectedPlugins.has(id)) return openPluginModal(id);
+    try { await persistMcpMarketplaceConfig(mcpMarketplace.removeServer(userSettings.mcpConfig, id)); toast(`${id} kaldırıldı.`); }
+    catch (error) { toast(`MCP kaldırılamadı: ${error.message}`, "error"); }
+  }));
+  const riskLabels = { low: "Düşük risk", medium: "Orta risk", high: "Geniş erişim" };
+  const suggestions = mcpMarketplace.catalog.filter((item) => !ids.includes(item.id));
+  $("#mcpMarketplace").innerHTML = suggestions.length ? suggestions.map((item) => {
+    const plugin = plugins.find((entry) => entry.id === item.id);
+    return `<article class="mcp-suggest">${pluginLogoHtml(plugin || { icon: "fa-solid fa-cube" }, "sm")}<span class="mcp-suggest-copy"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.publisher)} · <em class="risk-${item.risk}">${riskLabels[item.risk]}</em></small><p>${escapeHtml(item.description)}</p></span><button class="s-btn" type="button" data-mcp-suggest="${escapeHtml(item.id)}">${item.remote ? "Bağlan" : "Ekle"}</button></article>`;
+  }).join("") : '<p class="s-note">Tüm önerilen sunucular yüklü.</p>';
+  applyBrandColors(list);
+  applyBrandColors($("#mcpMarketplace"));
+  $("#mcpMarketplace").querySelectorAll("[data-mcp-suggest]").forEach((button) => button.addEventListener("click", () => {
+    const id = button.dataset.mcpSuggest;
+    const item = mcpMarketplace.catalog.find((entry) => entry.id === id);
+    if (item?.remote) openPluginModal(id); else toggleMcpCatalogItem(id);
+  }));
+}
+
+function setCustomMcpKind(kind) {
+  $$("[data-mcp-kind]").forEach((button) => button.classList.toggle("active", button.dataset.mcpKind === kind));
+  $$("[data-mcp-field]").forEach((field) => { field.hidden = field.dataset.mcpField !== kind; });
+  $("#mcpCustomForm").dataset.kind = kind;
+}
+$("#addCustomMcp")?.addEventListener("click", () => { const form = $("#mcpCustomForm"); form.hidden = !form.hidden; setCustomMcpKind(form.dataset.kind || "remote"); form.elements.name.focus(); });
+$("#cancelCustomMcp")?.addEventListener("click", () => { $("#mcpCustomForm").hidden = true; });
+$$("[data-mcp-kind]").forEach((button) => button.addEventListener("click", () => setCustomMcpKind(button.dataset.mcpKind)));
+$("#mcpCustomForm")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const kind = form.dataset.kind || "remote";
+  const name = form.elements.name.value.trim();
+  try {
+    if (!/^[A-Za-z0-9_.-]{1,64}$/.test(name)) throw new Error("Ad yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir.");
+    const config = mcpMarketplace.parseConfig(userSettings.mcpConfig);
+    if (config.mcpServers[name]) throw new Error("Bu adla bir sunucu zaten var.");
+    if (kind === "remote") {
+      const url = new URL(form.elements.url.value.trim());
+      if (url.protocol !== "https:") throw new Error("Uzak sunucu adresi https ile başlamalı.");
+      config.mcpServers[name] = { command: "npx", args: ["-y", "mcp-remote@0.16.7", url.href] };
+    } else {
+      const command = form.elements.command.value.trim();
+      if (!command) throw new Error("Komut gerekli.");
+      config.mcpServers[name] = { command, args: form.elements.args.value.trim().split(/\s+/).filter(Boolean) };
+    }
+    delete config.servers;
+    await persistMcpMarketplaceConfig(JSON.stringify(config, null, 2));
+    form.reset(); form.hidden = true;
+    toast(`${name} MCP sunucusu eklendi.`);
+  } catch (error) { toast(error.message, "error"); }
+});
+
+async function toggleMcpCatalogItem(id) {
+    const installed = new Set(mcpMarketplace.installedIds(userSettings.mcpConfig));
+    const item = mcpMarketplace.catalog.find((entry) => entry.id === id);
     if (!item) return;
     if (installed.has(item.id)) {
       try {
@@ -5862,22 +6142,70 @@ function renderMcpMarketplace() {
       await persistMcpMarketplaceConfig(mcpMarketplace.addServer(userSettings.mcpConfig, item.id));
       toast(`${item.name} MCP seçili projeye ve desteklenen CLI yapılandırmalarına eklendi.`);
     } catch (error) { toast(`MCP uygulanamadı: ${error.message}`, "error"); }
-  }));
+    renderPlugins();
+}
+
+// Official brand mark: an SVG asset when the icon font has no brand glyph, otherwise the brand icon.
+function pluginLogoHtml(plugin, size = "") {
+  const mark = plugin?.logo
+    ? `<img src="${escapeHtml(plugin.logo)}" alt="" aria-hidden="true">`
+    : `<i class="${escapeHtml(plugin?.icon || "fa-solid fa-server")}" aria-hidden="true"></i>`;
+  return `<span class="store-logo ${size}${plugin?.logoTile ? " tile" : ""}" data-brand="${escapeHtml(plugin?.color || "#64748b")}">${mark}</span>`;
+}
+
+// CSP blocks inline style attributes, so brand colors are applied through the CSSOM.
+function applyBrandColors(root = document) {
+  root.querySelectorAll("[data-brand]").forEach((element) => {
+    const color = element.dataset.brand;
+    if (/^#[0-9a-f]{3,8}$/i.test(color)) element.style.setProperty("--brand", color);
+  });
+}
+
+function isPluginInstalled(plugin) {
+  if (plugin.auth === "mcp-local") return mcpMarketplace.installedIds(userSettings.mcpConfig).includes(plugin.id);
+  return connectedPlugins.has(plugin.id);
 }
 
 function renderPlugins() {
-  $("#pluginGrid").innerHTML = plugins.map((plugin) => {
-    const connected = connectedPlugins.has(plugin.id);
-    let action = "Giriş yap";
-    if (!plugin.ready) action = "Yakında";
-    else if (plugin.auth === "browser") action = "Bağla";
-    else if (connected) action = plugin.auth === "local" ? "Kaldır" : "Bağlı";
-    else if (plugin.auth === "local") action = "Yükle";
-    return `<article class="plugin-card ${connected ? "connected" : ""} ${plugin.ready ? "" : "soon"}"><span class="plugin-logo"><i class="${plugin.icon}"></i></span><div><h3>${plugin.name}</h3><p>${plugin.description}</p></div><button data-plugin="${plugin.id}" ${plugin.ready ? "" : "disabled"}>${action}</button></article>`;
-  }).join("");
-  $$('[data-plugin]').forEach((button) => button.addEventListener("click", () => openPluginModal(button.dataset.plugin)));
+  const store = $("#pluginStore");
+  if (!store) return updateBrowserAvailability();
+  const storePlugins = plugins.filter((plugin) => plugin.store !== false);
+  const installedCount = storePlugins.filter(isPluginInstalled).length;
+  $("#installedPluginCount").textContent = installedCount ? String(installedCount) : "";
+  $$("[data-store-tab]").forEach((button) => { const active = button.dataset.storeTab === pluginStoreTab; button.classList.toggle("active", active); button.setAttribute("aria-selected", String(active)); });
+  $("#pluginCategories").innerHTML = pluginCategories.map(([id, label]) => `<button type="button" class="${pluginStoreCategory === id ? "active" : ""}" data-store-category="${id}">${label}</button>`).join("");
+  const query = pluginStoreQuery.trim().toLocaleLowerCase("tr");
+  const visible = storePlugins.filter((plugin) => (pluginStoreTab !== "installed" || isPluginInstalled(plugin))
+    && (pluginStoreCategory === "all" || plugin.category === pluginStoreCategory)
+    && (!query || `${plugin.name} ${plugin.publisher} ${plugin.description}`.toLocaleLowerCase("tr").includes(query)));
+  const actionLabel = (plugin) => {
+    const installed = isPluginInstalled(plugin);
+    if (!plugin.ready) return "Yakında";
+    if (plugin.auth === "browser") return "Aç";
+    if (installed) return "Yüklü";
+    return plugin.auth === "mcp-local" ? "Ekle" : plugin.auth === "mcp-remote" ? "Bağlan" : "Bağla";
+  };
+  const logo = (plugin, size = "") => pluginLogoHtml(plugin, size);
+  const card = (plugin) => {
+    const installed = isPluginInstalled(plugin);
+    const category = pluginCategories.find(([id]) => id === plugin.category)?.[1] || "";
+    return `<article class="store-card ${installed ? "installed" : ""}" data-plugin="${plugin.id}" tabindex="0" role="button" aria-label="${escapeHtml(plugin.name)} ayrıntıları">${logo(plugin)}<div class="store-card-copy"><strong>${escapeHtml(plugin.name)}</strong><small>${escapeHtml(plugin.publisher || "")}${category ? ` · ${category}` : ""}</small><p>${escapeHtml(plugin.description)}</p></div><span class="store-action ${installed ? "is-installed" : ""}">${installed ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-plus"></i>'}${actionLabel(plugin)}</span></article>`;
+  };
+  const showFeatured = pluginStoreTab === "discover" && pluginStoreCategory === "all" && !query;
+  const featured = showFeatured ? `<section class="store-section"><h3>Öne çıkanlar</h3><div class="store-featured">${storePlugins.filter((plugin) => plugin.featured).map((plugin) => `<article class="store-feature" data-plugin="${plugin.id}" tabindex="0" role="button" data-brand="${escapeHtml(plugin.color)}"><div class="store-feature-art">${logo(plugin, "lg")}</div><div><strong>${escapeHtml(plugin.name)}</strong><p>${escapeHtml(plugin.description)}</p><span class="store-action ${isPluginInstalled(plugin) ? "is-installed" : ""}">${isPluginInstalled(plugin) ? '<i class="fa-solid fa-check"></i>' : '<i class="fa-solid fa-plus"></i>'}${actionLabel(plugin)}</span></div></article>`).join("")}</div></section>` : "";
+  const heading = pluginStoreTab === "installed" ? "Yüklü eklentiler" : showFeatured ? "Tüm eklentiler" : `${visible.length} sonuç`;
+  store.innerHTML = featured + `<section class="store-section"><h3>${heading}</h3>${visible.length ? `<div class="store-grid">${visible.map(card).join("")}</div>` : `<div class="page-empty"><i class="fa-solid fa-puzzle-piece"></i><strong>${pluginStoreTab === "installed" ? "Henüz yüklü eklenti yok" : "Eşleşen eklenti yok"}</strong><small>${pluginStoreTab === "installed" ? "Keşfet sekmesinden bir eklenti ekleyebilirsin." : "Farklı bir arama veya kategori dene."}</small></div>`}</section>`;
+  store.querySelectorAll("[data-plugin]").forEach((item) => {
+    const open = () => openPluginModal(item.dataset.plugin);
+    item.addEventListener("click", open);
+    item.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
+  });
+  applyBrandColors(store);
+  $$("[data-store-category]").forEach((button) => button.addEventListener("click", () => { pluginStoreCategory = button.dataset.storeCategory; renderPlugins(); }));
   updateBrowserAvailability();
 }
+$$("[data-store-tab]").forEach((button) => button.addEventListener("click", () => { pluginStoreTab = button.dataset.storeTab; renderPlugins(); }));
+$("#pluginSearch")?.addEventListener("input", (event) => { pluginStoreQuery = event.target.value; renderPlugins(); });
 
 async function refreshPluginStatus() {
   try {
@@ -5920,11 +6248,11 @@ function renderEngines() {
     const info = byId[engine.id] || {};
     return info.installed && info.authenticated && (userSettings.autoProviders || []).includes(engine.id);
   }).length;
-  const globalChip = `<button class="engine-chip global-engine-chip ${routingScope === "all" ? "active" : ""} ${globalReadyCount ? "installed authed" : ""}" data-engine="all"><i class="fa-solid fa-shuffle"></i><span class="mini-dot"></span>Tüm AI'lar <small>${globalReadyCount}</small></button>`;
+  const globalChip = `<button class="engine-chip global-engine-chip ${routingScope === "all" ? "active" : ""} ${globalReadyCount ? "installed authed" : ""}" data-engine="all" title="Tüm AI’lar" aria-label="Tüm AI’lar"><i class="fa-solid fa-shuffle"></i><span class="mini-dot"></span>Tüm AI'lar <small>${globalReadyCount}</small></button>`;
   $("#engineStrip").innerHTML = globalChip + engines.map((engine) => {
     const info = byId[engine.id] || {};
     const ready = info.installed && info.authenticated;
-    return `<button class="engine-chip ${routingScope === "engine" && engine.id === activeEngine ? "active" : ""} ${info.installed ? "installed" : ""} ${ready ? "authed" : ""}" data-engine="${engine.id}">${renderEngineLogo(engine)}<span class="mini-dot"></span>${engine.name}</button>`;
+    return `<button class="engine-chip ${routingScope === "engine" && engine.id === activeEngine ? "active" : ""} ${info.installed ? "installed" : ""} ${ready ? "authed" : ""}" data-engine="${engine.id}" title="${escapeHtml(engine.name)}" aria-label="${escapeHtml(engine.name)}">${renderEngineLogo(engine)}<span class="mini-dot"></span>${engine.name}</button>`;
   }).join("");
   $("#connectionList").innerHTML = engines.map((engine) => {
     const info = byId[engine.id] || {};
@@ -5946,7 +6274,7 @@ function renderEngines() {
           : "BULUNAMADI";
     const stateClass = authenticated ? "ready" : cliReady ? "installed" : "";
     const installButton = !cliReady && info.installable !== false
-      ? `<button data-install-engine="${engine.id}" title="Resmî ${escapeHtml(engine.name)} CLI kurucusunu başlat">CLI kur</button>`
+      ? `<button data-install-engine="${engine.id}" title="${info.managedSupported ? `Resmî ${escapeHtml(engine.name)} sürümünü doğrulayarak TaxCLI içine kur` : `Resmî ${escapeHtml(engine.name)} CLI kurucusunu başlat`}">${engineInstallLabel(engine.id, info)}</button>`
       : "";
     const loginButton = cliReady
       ? `<button data-login="${engine.id}" title="${escapeHtml(loginLabel)}">${escapeHtml(loginLabel)}</button>`
@@ -5997,7 +6325,7 @@ function renderEngines() {
     try {
       const result = await window.agentHub.installEngine(engineId);
       toast(result?.message || "CLI kurulumu başlatıldı.");
-      [5000, 15000, 30000].forEach((delay) => setTimeout(() => detectEngines(true), delay));
+      if (!result?.managed) [5000, 15000, 30000].forEach((delay) => setTimeout(() => detectEngines(true), delay));
     } catch (error) {
       toast(error.message, "error");
       renderEngines();
@@ -6062,8 +6390,11 @@ function updateModelButton() {
   const engineName = engines.find((item) => item.id === activeEngine)?.name || activeEngine;
   const selectedId = modelByEngine[activeEngine] || "";
   const match = normalizeModelEntries(availableModels[activeEngine] || []).find((item) => item.id === selectedId);
-  const modelLabel = selectedId === "__auto__" ? "Auto" : match?.label || selectedId || "Varsayılan";
+  const rawLabel = selectedId === "__auto__" ? "Auto" : match?.label || selectedId || "Varsayılan";
+  // "opencode/deepseek-v4-flash-free" → "deepseek-v4-flash-free": the engine name already says where it runs.
+  const modelLabel = /\s/.test(rawLabel) ? rawLabel : rawLabel.split("/").pop();
   $("#modelButton").innerHTML = `${escapeHtml(engineName)} · ${escapeHtml(modelLabel)} <i class="fa-solid fa-chevron-down"></i>`;
+  $("#modelButton").title = `${engineName} · ${rawLabel}`;
 }
 
 function toolMenuRows() {
@@ -6177,19 +6508,35 @@ function renderOnboarding() {
     content.innerHTML = `<div class="wizard-welcome"><div><h3>Yerel profilin</h3><label class="wizard-field">Görünen ad<input id="onboardingDisplayName" maxlength="60" value="${escapeHtml(userSettings.displayName || "Yerel kullanıcı")}" autocomplete="name" /></label><p class="s-note">Bu ad yalnızca TaxCLI arayüzünde kullanılır; bir hesaba gönderilmez.</p></div><div class="wizard-welcome-card"><span class="wizard-privacy-icon"><i class="fa-solid fa-shield-halved"></i></span><strong>Yerel çalışma alanı</strong><small>Projeler bilgisayarında kalır</small></div></div>`;
   } else if (onboardingStep === 1) {
     $("#onboardingTitle").textContent = "AI motorlarını bağla";
-    $("#onboardingDescription").textContent = "Kurulu CLI’leri taradık. En az bir motoru kurup hesabına bağlayabilirsin.";
+    $("#onboardingDescription").textContent = "TaxCLI motorları kendi içine kurar; sen yalnızca hesabınla giriş yaparsın.";
     $("#onboardingHint").textContent = `${ready.length} motor hazır`;
     const byId = Object.fromEntries(detected.map((item) => [item.id, item]));
-    content.innerHTML = `<div class="wizard-engine-list">${engines.map((engine) => {
+    const missingManaged = engines.filter((engine) => !byId[engine.id]?.installed && byId[engine.id]?.managedSupported).map((engine) => engine.id);
+    const managedBanner = missingManaged.length
+      ? `<div class="wizard-managed-banner"><span class="wizard-privacy-icon"><i class="fa-solid fa-box-open"></i></span><div><strong>Eksik motorları TaxCLI içine kur</strong><small>Resmî sürümler indirilip bütünlük özetiyle doğrulanır; global npm, WinGet veya terminal gerekmez.</small></div><button class="s-btn primary" type="button" id="onboardingInstallMissing">${missingManaged.length} motoru kur</button></div>`
+      : "";
+    content.innerHTML = `${managedBanner}<div class="wizard-engine-list">${engines.map((engine) => {
       const info = byId[engine.id] || {};
       const state = info.installed && info.authenticated ? "Hazır" : info.installed ? "Giriş gerekli" : "CLI yok";
-      return `<article class="wizard-engine"><span class="connection-logo">${renderEngineLogo(engine)}</span><div><strong>${escapeHtml(engine.name)}</strong><small>${escapeHtml(info.detail || engine.description || "Resmî CLI")}</small></div><span class="wizard-engine-actions"><em class="wizard-state ${state === "Hazır" ? "ready" : ""}">${state}</em>${!info.installed ? `<button class="s-btn" data-wizard-install="${engine.id}">Kur</button>` : !info.authenticated ? `<button class="s-btn" data-wizard-login="${engine.id}">Bağla</button>` : ""}${["gemini", "nvidia"].includes(engine.id) ? `<button class="s-btn" data-wizard-key="${engine.id}">API Key</button>` : ""}</span></article>`;
+      return `<article class="wizard-engine"><span class="connection-logo">${renderEngineLogo(engine)}</span><div><strong>${escapeHtml(engine.name)}</strong><small>${escapeHtml(info.detail || engine.description || "Resmî CLI")}</small></div><span class="wizard-engine-actions"><em class="wizard-state ${state === "Hazır" ? "ready" : ""}">${state}</em>${!info.installed ? `<button class="s-btn" data-wizard-install="${engine.id}" data-install-engine-progress="${engine.id}">${engineInstallLabel(engine.id, info, "Kur")}</button>` : !info.authenticated ? `<button class="s-btn" data-wizard-login="${engine.id}">Bağla</button>` : ""}${["gemini", "nvidia"].includes(engine.id) ? `<button class="s-btn" data-wizard-key="${engine.id}">API Key</button>` : ""}</span></article>`;
     }).join("")}</div>`;
+    $("#onboardingInstallMissing")?.addEventListener("click", async (event) => {
+      event.currentTarget.disabled = true;
+      event.currentTarget.textContent = "Kuruluyor…";
+      toast("Motorlar sırayla TaxCLI içine indiriliyor. İlerleme her motorun düğmesinde görünür.");
+      try { await window.agentHub.installMissingEngines({ engines: missingManaged }); }
+      catch (error) { toast(error.message, "error"); }
+      finally { detectEngines(true).then(renderOnboarding); }
+    });
     $$('[data-wizard-install]').forEach((button) => button.addEventListener("click", async () => {
       button.disabled = true;
-      try { const result = await window.agentHub.installEngine(button.dataset.wizardInstall); toast(result.message || "Kurulum başlatıldı."); }
+      let managed = false;
+      try { const result = await window.agentHub.installEngine(button.dataset.wizardInstall); managed = Boolean(result?.managed); toast(result.message || "Kurulum başlatıldı."); }
       catch (error) { toast(error.message, "error"); }
-      finally { button.disabled = false; setTimeout(() => detectEngines(true).then(renderOnboarding), 2500); }
+      finally {
+        // Managed installs report progress and re-detect on completion themselves.
+        if (!managed) { button.disabled = false; setTimeout(() => detectEngines(true).then(renderOnboarding), 2500); }
+      }
     }));
     $$('[data-wizard-login]').forEach((button) => button.addEventListener("click", async () => {
       button.disabled = true;
@@ -6374,10 +6721,16 @@ function clearAgentApprovals(runId, requestId = null) {
 function openPluginModal(pluginId) {
   const plugin = plugins.find((item) => item.id === pluginId);
   if (!plugin) return;
+  if (plugin.auth === "mcp-local") return toggleMcpCatalogItem(plugin.id);
   if (!plugin.ready) return toast(`${plugin.name} yakında. Şimdilik Tarayıcı, GitHub ve NVIDIA kullanılabilir.`, "error");
   selectedPlugin = plugin;
-  $("#pluginModalIcon").innerHTML = `<i class="${plugin.icon}"></i>`;
+  $("#pluginModalIcon").innerHTML = pluginLogoHtml(plugin, "lg");
+  applyBrandColors($("#pluginModalIcon"));
   $("#pluginModalTitle").textContent = plugin.name;
+  $("#pluginModalExtra").hidden = true;
+  $("#pluginModalExtra").innerHTML = "";
+  $("#confirmPlugin").classList.remove("danger");
+  if (plugin.auth === "mcp-remote") return openRemotePluginModal(plugin);
   $("#pluginModalCopy").textContent = connectedPlugins.has(plugin.id)
     ? `${plugin.name} için gerçek oturum doğrulandı.`
     : plugin.auth === "local" ? "Yerel güvenli tarayıcıyı bu çalışma alanına yükle."
@@ -6393,9 +6746,60 @@ function openPluginModal(pluginId) {
   openModal("pluginModal");
 }
 
+async function openRemotePluginModal(plugin) {
+  const connected = connectedPlugins.has(plugin.id);
+  const catalogItem = mcpMarketplace.catalog.find((item) => item.id === plugin.id);
+  let info = { url: catalogItem?.remote?.url || "", staticClient: Boolean(catalogItem?.remote?.staticClient), clientConfigured: false, callbackUrl: catalogItem?.remote?.callbackUrl || "", npx: true };
+  try { info = { ...info, ...(await window.agentHub.getRemotePluginInfo(plugin.id)) }; } catch { /* fall back to catalog data */ }
+  $("#pluginModalCopy").textContent = connected
+    ? `${plugin.name} hesabın bağlı. Codex, Claude Code, Gemini, OpenCode ve Cursor koşuları ${plugin.name} araçlarını kullanabilir.`
+    : `Resmî ${plugin.name} MCP sunucusuna (${info.url}) OAuth ile bağlanır. Bağlan’a basınca tarayıcıda ${plugin.name} girişi açılır; izin verdikten sonra ajanlar ${plugin.name} araçlarını kullanabilir.`;
+  const extra = $("#pluginModalExtra");
+  const notes = [];
+  if (!info.npx) notes.push('<p class="plugin-modal-warning"><i class="fa-solid fa-triangle-exclamation"></i>Bu eklenti Node.js (npx) gerektirir. Önce nodejs.org’dan Node.js LTS kur.</p>');
+  if (info.staticClient && !connected) {
+    notes.push(`<p class="plugin-modal-note">Slack, istemcilerin kendi Slack uygulamasıyla bağlanmasını ister. <a href="#" data-open-url="https://api.slack.com/apps">api.slack.com/apps</a> üzerinden bir uygulama oluştur, Redirect URL olarak <code>${escapeHtml(info.callbackUrl)}</code> ekle ve bilgileri buraya gir.</p>
+      <label class="plugin-modal-field"><span>Client ID</span><input id="slackClientId" autocomplete="off" spellcheck="false" placeholder="1234567890.1234567890" /></label>
+      <label class="plugin-modal-field"><span>Client Secret</span><input id="slackClientSecret" type="password" autocomplete="off" spellcheck="false" placeholder="${info.clientConfigured ? "Kayıtlı · değiştirmek için yeni değer gir" : "Slack uygulama gizli anahtarı"}" /></label>`);
+  }
+  if (notes.length) {
+    extra.innerHTML = notes.join("");
+    extra.hidden = false;
+    extra.querySelectorAll("[data-open-url]").forEach((link) => link.addEventListener("click", (event) => {
+      event.preventDefault();
+      window.agentHub.openExternal(link.dataset.openUrl).catch((error) => toast(error.message, "error"));
+    }));
+  }
+  $("#confirmPlugin").textContent = connected ? "Bağlantıyı kes" : "Bağlan";
+  $("#confirmPlugin").classList.toggle("danger", connected);
+  openModal("pluginModal");
+}
+
+async function confirmRemotePlugin(plugin) {
+  if (connectedPlugins.has(plugin.id)) {
+    if (!(await askUserConfirmation({ title: `${plugin.name} bağlantısı kesilsin mi?`, message: `Kayıtlı ${plugin.name} oturumu silinir ve sunucu MCP yapılandırmasından kaldırılır.`, confirmLabel: "Bağlantıyı kes", tone: "warning", eyebrow: "EKLENTİ", icon: plugin.icon }))) return;
+    await window.agentHub.disconnectRemotePlugin(plugin.id);
+    await persistMcpMarketplaceConfig(mcpMarketplace.removeServer(userSettings.mcpConfig, plugin.id));
+    closeModal("pluginModal");
+    await refreshPluginStatus();
+    return toast(`${plugin.name} bağlantısı kesildi.`);
+  }
+  if (plugin.id === "slack") {
+    const clientId = $("#slackClientId")?.value.trim() || "";
+    const clientSecret = $("#slackClientSecret")?.value.trim() || "";
+    if (clientId || clientSecret) await window.agentHub.saveSlackClient({ clientId, clientSecret });
+  }
+  await persistMcpMarketplaceConfig(mcpMarketplace.addServer(userSettings.mcpConfig, plugin.id));
+  const result = await window.agentHub.loginRemotePlugin(plugin.id);
+  closeModal("pluginModal");
+  toast(result?.message || `${plugin.name} girişi başlatıldı.`);
+  // Poll briefly so the card flips to "Bağlı" once the OAuth token lands.
+  for (const delay of [8000, 20000, 45000, 90000]) setTimeout(() => refreshPluginStatus(), delay);
+}
+
 function updateBrowserAvailability() {
   $("#toolPluginItems").innerHTML = plugins
-    .filter((plugin) => plugin.ready && plugin.id !== "browser")
+    .filter((plugin) => plugin.ready && plugin.id !== "browser" && plugin.auth !== "mcp-local")
     .map((plugin) => `<button class="tool-menu-row tool-plugin-row" data-tool-plugin="${plugin.id}"><i class="${plugin.icon}" aria-hidden="true"></i><span>${escapeHtml(plugin.name)}</span><small>${escapeHtml(plugin.description)}</small></button>`)
     .join("");
   $$("[data-tool-plugin]").forEach((button) => button.addEventListener("click", () => {
@@ -6422,7 +6826,7 @@ async function openBrowserPlugin(plugin) {
 }
 
 function updateApprovalLabel() {
-  const labels = { ask: "Her işlemde sor", auto_edit: "Düzenlemeleri onayla", plan: "Plan / yalnızca oku" };
+  const labels = { ask: "Her işlemde sor", auto_edit: "Düzenlemeleri onayla", auto: "Otomatik", plan: "Plan / yalnızca oku" };
   $("#approvalLabel").textContent = labels[approvalMode] || labels.ask;
   $("#approvalButton")?.classList.toggle("active-mode", approvalMode === "plan" || contextFlags.plan);
   $$(".approval-option").forEach((btn) => {
@@ -6532,10 +6936,12 @@ async function toggleModelDropdown() {
   }
   $("#modelList").innerHTML = '<div class="model-loading"><i class="fa-solid fa-spinner fa-spin"></i> Modeller yükleniyor…</div>';
   if (["codex", "opencode", "nvidia"].includes(activeEngine)) delete availableModels[activeEngine];
+  expireModelList(activeEngine);
   if (!availableModels[activeEngine]) {
     try {
       if (["codex", "opencode", "nvidia", "cursor", "copilot", "claude", "gemini"].includes(activeEngine)) {
         availableModels[activeEngine] = await window.agentHub.listModels(activeEngine);
+        availableModelsAt[activeEngine] = Date.now();
         // invalidate stale wrong-shape caches (e.g. unfiltered chat models)
         if (activeEngine === "copilot") {
           localStorage.setItem("agenthub:copilot-model-cache-v4", JSON.stringify(availableModels[activeEngine]));
@@ -6580,7 +6986,8 @@ const shortcutDefinitions = [
   { id: "toggleTerminal", label: "Terminali aç / kapat", detail: "Proje terminalini göster" },
   { id: "toggleSubagents", label: "Alt ajan modunu aç / kapat", detail: "Takım orkestrasyonunu etkinleştir" },
   { id: "openSettings", label: "Ayarları aç", detail: "Kullanıcı ayarlarına git" },
-  { id: "openNotifications", label: "Bildirim merkezini aç", detail: "Son görev ve hata bildirimleri" }
+  { id: "openNotifications", label: "Bildirim merkezini aç", detail: "Son görev ve hata bildirimleri" },
+  { id: "toggleSidebar", label: "Kenar çubuğunu aç / kapat", detail: "Kapalıyken sol kenara gelince açılır" }
 ];
 
 function shortcutFromEvent(event) {
@@ -6592,7 +6999,8 @@ function shortcutFromEvent(event) {
 function renderShortcutSettings() {
   const host = $("#shortcutList");
   if (!host) return;
-  host.innerHTML = shortcutDefinitions.map((item) => `<div class="shortcut-row"><span><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.detail)}</small></span><button class="shortcut-capture" type="button" data-shortcut-capture="${item.id}">${escapeHtml(userSettings.shortcuts[item.id] || "Atanmamış")}</button><button class="shortcut-clear" type="button" data-shortcut-clear="${item.id}" title="Kısayolu kaldır"><i class="fa-solid fa-xmark"></i></button></div>`).join("");
+  const keycaps = (value) => value ? value.split("+").map((key) => `<kbd>${escapeHtml(key === "`" ? "`" : key)}</kbd>`).join("") : '<span class="shortcut-empty">Atanmamış</span>';
+  host.innerHTML = `<div class="s-stack">${shortcutDefinitions.map((item) => `<div class="s-row shortcut-row"><span class="s-row-copy"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.detail)}</small></span><span class="shortcut-controls"><button class="shortcut-capture" type="button" data-shortcut-capture="${item.id}" title="Değiştirmek için tıkla">${keycaps(userSettings.shortcuts[item.id])}</button><button class="shortcut-clear" type="button" data-shortcut-clear="${item.id}" title="Kısayolu kaldır" aria-label="${escapeHtml(item.label)} kısayolunu kaldır"><i class="fa-solid fa-xmark"></i></button></span></div>`).join("")}</div>`;
   $$('[data-shortcut-capture]').forEach((button) => button.addEventListener("click", () => {
     button.classList.add("recording");
     button.textContent = "Tuşlara bas…";
@@ -6637,6 +7045,7 @@ function applyUserSettings() {
   setField("settingsLocalHistory", userSettings.localHistory, true);
   setField("settingsHomepage", userSettings.homepage);
   setField("settingsTips", userSettings.tips, true);
+  setField("settingsAutoUpdateClis", userSettings.autoUpdateClis !== false, true);
   setField("settingsWindowRestore", userSettings.windowRestore);
   setField("settingsSystemNotifications", userSettings.systemNotifications, true);
   setField("settingsInAppNotifications", userSettings.inAppNotifications, true);
@@ -6645,6 +7054,7 @@ function applyUserSettings() {
   setField("settingsCompletionSound", userSettings.completionSound, true);
   setField("settingsTheme", userSettings.theme);
   setField("settingsCompactSidebar", userSettings.compactSidebar, true);
+  setField("settingsShowChangesSummary", userSettings.showChangesSummary !== false, true);
   setField("settingsRestoreProject", userSettings.restoreProject, true);
   setField("settingsAutoMemory", userSettings.autoMemory, true);
   setField("settingsDefaultAgent", userSettings.defaultAgent);
@@ -6699,6 +7109,9 @@ function applyUserSettings() {
 
   applyTheme(userSettings.theme);
   document.body.classList.toggle("compact-sidebar", Boolean(userSettings.compactSidebar));
+  window.agentHub.setGlobalEngineAutoUpdate?.(userSettings.autoUpdateClis !== false).catch(() => {});
+  applyComposerSkin();
+  document.body.classList.toggle("hide-changes-summary", userSettings.showChangesSummary === false);
   document.body.classList.toggle("beta-badge", Boolean(userSettings.betaBadge));
   if (!userSettings.browserAutoPanel) {
     contextFlags.browser = false;
@@ -6726,6 +7139,7 @@ function collectAndSaveSettings(showConfirmation = true) {
     localHistory: Boolean(val("settingsLocalHistory", true)),
     homepage: String(val("settingsHomepage", "https://www.google.com")).trim() || "https://www.google.com",
     tips: Boolean(val("settingsTips", true)),
+    autoUpdateClis: Boolean(val("settingsAutoUpdateClis", true)),
     windowRestore: String(val("settingsWindowRestore", "default")),
     systemNotifications: Boolean(val("settingsSystemNotifications", true)),
     inAppNotifications: Boolean(val("settingsInAppNotifications", true)),
@@ -6734,6 +7148,7 @@ function collectAndSaveSettings(showConfirmation = true) {
     completionSound: Boolean(val("settingsCompletionSound", false)),
     theme: String(val("settingsTheme", "dark")),
     compactSidebar: Boolean(val("settingsCompactSidebar", false)),
+    showChangesSummary: Boolean(val("settingsShowChangesSummary", true)),
     restoreProject: Boolean(val("settingsRestoreProject", true)),
     autoMemory: Boolean(val("settingsAutoMemory", true)),
     defaultAgent: agentRegistry.normalizeAgentId(val("settingsDefaultAgent", "auto")),
@@ -6749,7 +7164,10 @@ function collectAndSaveSettings(showConfirmation = true) {
     visionWarnings: Boolean(val("settingsVisionWarnings", true)),
     useWorktrees: Boolean(val("settingsUseWorktrees", false)),
     worktreeBase: String(val("settingsWorktreeBase", "main")).trim() || "main",
-    rulesText: String(val("settingsRulesText", "")),
+    // Rules and skills are edited in their own panel (skills-settings.js); keep them across saves.
+    rulesText: typeof composeRulesText === "function" ? composeRulesText() : String(userSettings.rulesText || ""),
+    ruleList: Array.isArray(userSettings.ruleList) ? userSettings.ruleList : undefined,
+    skillLibrary: Array.isArray(userSettings.skillLibrary) ? userSettings.skillLibrary : [],
     skillsPaths: String(val("settingsSkillsPaths", "")),
     allowShell: Boolean(val("settingsAllowShell", true)),
     allowMcp: Boolean(val("settingsAllowMcp", false)),
@@ -6760,7 +7178,9 @@ function collectAndSaveSettings(showConfirmation = true) {
     debugStream: Boolean(val("settingsDebugStream", false)),
     experimentalEffort: Boolean(val("settingsExperimentalEffort", true)),
     betaBadge: Boolean(val("settingsBetaBadge", false)),
-    shortcuts: Object.assign({}, defaultShortcuts, userSettings.shortcuts || {})
+    shortcuts: Object.assign({}, defaultShortcuts, userSettings.shortcuts || {}),
+    composerSkin: userSettings.composerSkin,
+    composerGlow: userSettings.composerGlow
   };
   try {
     const parsed = new URL(next.homepage);
@@ -6830,9 +7250,11 @@ function updateSidebarConversation(projectId, conversationId, action) {
   else return;
   persistConversationState(project.path);
   renderProjects();
+  renderArchivedConversations();
+  if (action === "archive" && conversation.archived) toast("Sohbet arşivlendi. Ayarlar → Arşivlenen sohbetler bölümünden geri alabilirsin.");
   const focusTarget = action === "pin"
     ? $$('[data-pin-project-conversation]').find((button) => button.dataset.pinProjectConversation === projectId && button.dataset.conversationId === conversationId)
-    : $$('[data-toggle-conversation-archive]').find((button) => button.dataset.toggleConversationArchive === projectId);
+    : null;
   (focusTarget || $$('[data-project-id]').find((button) => button.dataset.projectId === projectId))?.focus({ preventScroll: true });
 }
 
@@ -6951,6 +7373,30 @@ function openProjectContextMenu(event, button) {
   menu.querySelector("button")?.focus({ preventScroll: true });
 }
 
+function renderArchivedConversations() {
+  const host = $("#archivedConversationList");
+  if (!host) return;
+  const groups = projects.map((project) => ({
+    project,
+    items: (conversationsByProject.get(baseProjectKey(project.path)) || []).filter((conversation) => conversation.archived)
+      .sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0))
+  })).filter((group) => group.items.length);
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+  const count = $("#archivedConversationCount");
+  if (count) count.textContent = total ? `${total} sohbet` : "";
+  host.innerHTML = groups.length ? groups.map(({ project, items }) => `<h3 class="s-section-title"><i class="fa-regular fa-folder"></i> ${escapeHtml(project.name)}</h3><div class="s-stack">${items.map((conversation) => `<div class="s-row archived-row"><span class="s-row-copy"><strong>${escapeHtml(conversation.title || "Adsız sohbet")}</strong><small>${conversation.updatedAt ? escapeHtml(new Date(conversation.updatedAt).toLocaleString("tr-TR")) : "Tarih yok"}</small></span><span class="archived-actions"><button class="s-btn" type="button" data-archived-open="${escapeHtml(project.id)}" data-conversation-id="${escapeHtml(conversation.id)}"><i class="fa-solid fa-box-open"></i> Geri al ve aç</button><button class="s-btn" type="button" data-archived-restore="${escapeHtml(project.id)}" data-conversation-id="${escapeHtml(conversation.id)}">Arşivden çıkar</button><button class="s-btn danger-icon" type="button" data-archived-delete="${escapeHtml(project.id)}" data-conversation-id="${escapeHtml(conversation.id)}" title="Sohbeti sil" aria-label="Sohbeti sil"><i class="fa-regular fa-trash-can"></i></button></span></div>`).join("")}</div>`).join("") : '<div class="s-empty"><i class="fa-solid fa-box-archive"></i><strong>Arşivlenmiş sohbet yok</strong><small>Sidebar’da bir sohbetin üzerine gelip arşiv düğmesine bastığında burada görünür.</small></div>';
+  host.querySelectorAll("[data-archived-restore]").forEach((button) => button.addEventListener("click", () => updateSidebarConversation(button.dataset.archivedRestore, button.dataset.conversationId, "archive")));
+  host.querySelectorAll("[data-archived-open]").forEach((button) => button.addEventListener("click", async () => {
+    updateSidebarConversation(button.dataset.archivedOpen, button.dataset.conversationId, "archive");
+    showView("workspace");
+    await openSidebarConversation(button.dataset.archivedOpen, button.dataset.conversationId);
+  }));
+  host.querySelectorAll("[data-archived-delete]").forEach((button) => button.addEventListener("click", async () => {
+    await deleteProjectConversation(button.dataset.archivedDelete, button.dataset.conversationId);
+    renderArchivedConversations();
+  }));
+}
+
 function renderProjects() {
   if (!projects.length) {
     $("#projectList").innerHTML = '<div class="project-empty">Henüz proje eklenmedi</div>';
@@ -6963,8 +7409,6 @@ function renderProjects() {
     const collapsed = collapsedProjectIds.has(String(project.id));
     const activeId = activeConversationId(project.path);
     const conversations = conversationsByProject.get(baseProjectKey(project.path)) || [];
-    const archivedCount = conversations.filter((conversation) => conversation.archived).length;
-    const archiveExpanded = expandedConversationArchives.has(project.id);
     const renderSession = (conversation) => {
       const sessionRunning = projectRuns.has(projectKey(project.path, conversation.id));
       const active = selected && conversation.id === activeId;
@@ -6978,14 +7422,13 @@ function renderProjects() {
     const sessions = conversations.filter((conversation) => !conversation.archived)
       .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)))
       .map(renderSession).join("");
-    const archive = archivedCount ? `<button class="conversation-archive-toggle" data-toggle-conversation-archive="${escapeHtml(project.id)}" aria-expanded="${archiveExpanded}"><i class="fa-solid fa-chevron-${archiveExpanded ? "down" : "right"}" aria-hidden="true"></i>Arşivlenenler <span>${archivedCount}</span></button>${archiveExpanded ? conversations.filter((conversation) => conversation.archived).map(renderSession).join("") : ""}` : "";
     return `<div class="project-group ${selected ? "active" : ""} ${running ? "running" : ""} ${collapsed ? "collapsed" : ""}">
       <div class="project-row">
         <button class="project ${selected ? "active" : ""}" data-project-id="${escapeHtml(project.id)}" title="${escapeHtml(project.path)}"><i class="fa-regular fa-folder${collapsed ? "" : "-open"} folder-icon" aria-hidden="true"></i><span><strong>${escapeHtml(project.name)}</strong><small>${escapeHtml(project.path)}</small></span></button>
         <div class="project-row-actions"><button class="project-toggle" data-toggle-project="${escapeHtml(project.id)}" title="${collapsed ? "Sohbetleri göster" : "Sohbetleri gizle"}" aria-label="${collapsed ? "Sohbetleri göster" : "Sohbetleri gizle"}" aria-expanded="${!collapsed}"><i class="fa-solid fa-chevron-${collapsed ? "right" : "down"} project-chevron" aria-hidden="true"></i></button>
         <button class="project-new-chat" data-new-project-conversation="${escapeHtml(project.id)}" title="Bu projede yeni sohbet" aria-label="Bu projede yeni sohbet"><i class="fa-solid fa-plus" aria-hidden="true"></i></button></div>
       </div>
-      <div class="conversation-list">${sessions}${archive}</div>
+      <div class="conversation-list">${sessions}</div>
     </div>`;
   }).join("");
   $$('[data-project-id]').forEach((button) => button.addEventListener("click", async () => {
@@ -7001,13 +7444,6 @@ function renderProjects() {
   $$('[data-archive-project-conversation]').forEach((button) => button.addEventListener("click", () => {
     updateSidebarConversation(button.dataset.archiveProjectConversation, button.dataset.conversationId, "archive");
   }));
-  $$('[data-toggle-conversation-archive]').forEach((button) => button.addEventListener("click", () => {
-    const id = button.dataset.toggleConversationArchive;
-    if (expandedConversationArchives.has(id)) expandedConversationArchives.delete(id);
-    else expandedConversationArchives.add(id);
-    renderProjects();
-    $$('[data-toggle-conversation-archive]').find((item) => item.dataset.toggleConversationArchive === id)?.focus({ preventScroll: true });
-  }));
   $$('[data-delete-project-conversation]').forEach((button) => button.addEventListener("click", async () => {
     await deleteProjectConversation(button.dataset.deleteProjectConversation, button.dataset.deleteConversationId);
   }));
@@ -7017,8 +7453,210 @@ function renderProjects() {
   $$('[data-project-id]').forEach((button) => button.addEventListener("contextmenu", (event) => {
     openProjectContextMenu(event, button);
   }));
+  $$('[data-project-conversation]').forEach((button) => {
+    button.addEventListener("contextmenu", (event) => openConversationContextMenu(event, button));
+    button.addEventListener("keydown", (event) => {
+      if (event.key === "F2") { event.preventDefault(); startConversationRename(button.dataset.projectConversation, button.dataset.conversationId); }
+    });
+  });
   renderSettingsProjects();
 }
+
+// ── Conversation context menu ───────────────────────────────────────────
+let conversationMenuTarget = null;
+let editorCatalogPromise = null;
+
+function conversationFor(projectId, conversationId) {
+  const project = projects.find((item) => item.id === projectId);
+  const conversation = project && (conversationsByProject.get(baseProjectKey(project.path)) || []).find((item) => item.id === conversationId);
+  return { project, conversation };
+}
+
+function positionContextMenu(menu, event, anchor) {
+  const keyboard = event.clientX === 0 && event.clientY === 0;
+  const rect = anchor.getBoundingClientRect();
+  const gap = 8;
+  const left = keyboard ? rect.right - 12 : event.clientX;
+  const top = keyboard ? rect.top : event.clientY;
+  menu.style.left = `${Math.max(gap, Math.min(left, window.innerWidth - menu.offsetWidth - gap))}px`;
+  menu.style.top = `${Math.max(gap, Math.min(top, window.innerHeight - menu.offsetHeight - gap))}px`;
+  // Open the submenu on the side that has room.
+  menu.classList.toggle("submenu-left", left + menu.offsetWidth + 210 > window.innerWidth);
+}
+
+function closeConversationContextMenu(restoreFocus = false) {
+  const menu = $("#conversationContextMenu");
+  if (!menu?.classList.contains("open")) return;
+  menu.classList.remove("open");
+  menu.querySelectorAll(".context-submenu").forEach((item) => item.classList.remove("open"));
+  const anchor = conversationMenuTarget?.anchor;
+  if (restoreFocus && anchor?.isConnected) anchor.focus({ preventScroll: true });
+}
+
+function openConversationContextMenu(event, button) {
+  event.preventDefault(); event.stopPropagation();
+  closeProjectContextMenu();
+  const { project, conversation } = conversationFor(button.dataset.projectConversation, button.dataset.conversationId);
+  if (!project || !conversation) return;
+  conversationMenuTarget = { projectId: project.id, conversationId: conversation.id, anchor: button };
+  const menu = $("#conversationContextMenu");
+  const pin = menu.querySelector('[data-conv-action="pin"] span');
+  pin.textContent = conversation.pinned ? "Sabitlemeyi kaldır" : "Sabitle";
+  menu.querySelector('[data-conv-action="pin"]').hidden = Boolean(conversation.archived);
+  menu.querySelector('[data-conv-action="archive"] span').textContent = conversation.archived ? "Arşivden çıkar" : "Arşivle";
+  menu.querySelector('[data-conv-action="archive"] i').className = `fa-solid ${conversation.archived ? "fa-box-open" : "fa-box-archive"}`;
+  renderOpenInMenu(menu.querySelector('[data-open-in-menu="conversation"]'), project.path);
+  menu.classList.add("open");
+  positionContextMenu(menu, event, button);
+  menu.querySelector("button:not([hidden])")?.focus({ preventScroll: true });
+}
+
+function editorCatalog() {
+  if (!editorCatalogPromise) {
+    editorCatalogPromise = (window.agentHub.listEditors?.() || Promise.resolve([])).catch(() => []);
+    // Re-detect later in case the user installs an editor while TaxCLI is open.
+    setTimeout(() => { editorCatalogPromise = null; }, 5 * 60 * 1000);
+  }
+  return editorCatalogPromise;
+}
+
+async function renderOpenInMenu(host, projectPath) {
+  if (!host) return;
+  host.dataset.projectPath = projectPath;
+  const icon = { vscode: "fa-solid fa-code", cursor: "fa-solid fa-arrow-pointer", windsurf: "fa-solid fa-wind", zed: "fa-solid fa-bolt" };
+  const editors = await editorCatalog();
+  host.innerHTML = `${editors.map((editor) => `<button type="button" role="menuitem" data-open-in="${escapeHtml(editor.id)}" ${editor.available ? "" : "disabled"}><i class="${icon[editor.id] || "fa-solid fa-code"}"></i><span>${escapeHtml(editor.label)}</span>${editor.available ? "" : "<small>Kurulu değil</small>"}</button>`).join("")}
+    <div class="context-separator"></div>
+    <button type="button" role="menuitem" data-open-in="explorer"><i class="fa-regular fa-folder-open"></i><span>Dosya Gezgini</span></button>
+    <button type="button" role="menuitem" data-open-in="terminal"><i class="fa-solid fa-terminal"></i><span>TaxCLI terminali</span></button>`;
+}
+
+async function openProjectInTarget(projectPath, target) {
+  const project = projects.find((item) => item.path === projectPath);
+  if (target === "terminal") {
+    if (project && project.id !== selectedProjectId) {
+      const result = await window.agentHub.selectProject(project.id);
+      await applySelectedProject(result.project);
+    }
+    openTerminal();
+    return;
+  }
+  await window.agentHub.openProjectIn({ projectPath, target });
+  const label = target === "explorer" ? "Dosya Gezgini" : (await editorCatalog()).find((item) => item.id === target)?.label || target;
+  toast(`${project?.name || "Proje"} ${label} ile açılıyor.`);
+}
+
+function startConversationRename(projectId, conversationId) {
+  const { project, conversation } = conversationFor(projectId, conversationId);
+  const button = $$('[data-project-conversation]').find((item) => item.dataset.projectConversation === projectId && item.dataset.conversationId === conversationId);
+  if (!project || !conversation || !button) return;
+  const input = document.createElement("input");
+  input.className = "conversation-rename";
+  input.value = conversation.title;
+  input.maxLength = 80;
+  input.setAttribute("aria-label", "Sohbet adı");
+  button.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = (save) => {
+    if (done) return;
+    done = true;
+    const value = input.value.replace(/\s+/g, " ").trim();
+    if (save && value && value !== conversation.title) {
+      conversation.title = value;
+      persistConversationState(project.path);
+      if (project.id === selectedProjectId && activeConversationId(project.path) === conversation.id) renderConversations();
+    }
+    renderProjects();
+    $$('[data-project-conversation]').find((item) => item.dataset.conversationId === conversationId)?.focus({ preventScroll: true });
+  };
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); finish(true); }
+    else if (event.key === "Escape") { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
+$("#conversationContextMenu")?.addEventListener("click", async (event) => {
+  const action = event.target.closest("[data-conv-action]")?.dataset.convAction;
+  const openIn = event.target.closest("[data-open-in]")?.dataset.openIn;
+  const toggle = event.target.closest("[data-open-in-toggle]");
+  const target = conversationMenuTarget;
+  if (toggle) { event.stopPropagation(); toggleContextSubmenu(toggle); return; }
+  if (!target || (!action && !openIn)) return;
+  closeConversationContextMenu();
+  const { project } = conversationFor(target.projectId, target.conversationId);
+  try {
+    if (openIn) return await openProjectInTarget(project.path, openIn);
+    if (action === "pin" || action === "archive") updateSidebarConversation(target.projectId, target.conversationId, action);
+    else if (action === "rename") startConversationRename(target.projectId, target.conversationId);
+    else if (action === "delete") await deleteProjectConversation(target.projectId, target.conversationId);
+    else if (action === "copy-path") { await navigator.clipboard.writeText(project.path); toast("Proje yolu kopyalandı."); }
+  } catch (error) { toast(error.message, "error"); }
+});
+
+$("#projectContextMenu")?.addEventListener("click", async (event) => {
+  const toggle = event.target.closest("[data-open-in-toggle]");
+  if (toggle) {
+    event.stopPropagation();
+    const project = projects.find((item) => item.id === contextProjectId);
+    if (project) await renderOpenInMenu($('[data-open-in-menu="project"]'), project.path);
+    toggleContextSubmenu(toggle);
+    return;
+  }
+  const openIn = event.target.closest("[data-open-in]")?.dataset.openIn;
+  if (!openIn) return;
+  const project = projects.find((item) => item.id === contextProjectId);
+  closeProjectContextMenu();
+  try { if (project) await openProjectInTarget(project.path, openIn); } catch (error) { toast(error.message, "error"); }
+});
+
+function toggleContextSubmenu(toggle, force) {
+  const submenu = toggle.parentElement.querySelector(".context-submenu");
+  const open = force ?? !submenu.classList.contains("open");
+  submenu.classList.toggle("open", open);
+  toggle.setAttribute("aria-expanded", String(open));
+  if (open) submenu.querySelector("button:not([disabled])")?.focus({ preventScroll: true });
+}
+
+$$(".context-submenu-wrap").forEach((wrap) => {
+  wrap.addEventListener("mouseenter", async () => {
+    const menu = wrap.closest(".project-context-menu");
+    if (menu?.id === "projectContextMenu") {
+      const project = projects.find((item) => item.id === contextProjectId);
+      if (project) await renderOpenInMenu(wrap.querySelector(".context-submenu"), project.path);
+    }
+    wrap.querySelector(".context-submenu").classList.add("open");
+  });
+  wrap.addEventListener("mouseleave", () => wrap.querySelector(".context-submenu").classList.remove("open"));
+});
+
+$("#conversationContextMenu")?.addEventListener("keydown", (event) => {
+  const menu = event.currentTarget;
+  const scope = document.activeElement?.closest(".context-submenu") || menu;
+  const items = [...scope.querySelectorAll(":scope > button:not([hidden]):not([disabled]), :scope > .context-submenu-wrap > button")];
+  const index = items.indexOf(document.activeElement);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+  } else if (event.key === "ArrowRight" && document.activeElement?.matches("[data-open-in-toggle]")) {
+    event.preventDefault();
+    toggleContextSubmenu(document.activeElement, true);
+  } else if (event.key === "ArrowLeft" && scope !== menu) {
+    event.preventDefault();
+    const toggle = scope.parentElement.querySelector("[data-open-in-toggle]");
+    toggleContextSubmenu(toggle, false);
+    toggle.focus();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    closeConversationContextMenu(true);
+  }
+});
+document.addEventListener("click", (event) => {
+  if (!event.target.closest("#conversationContextMenu")) closeConversationContextMenu();
+});
+$("#projectList")?.addEventListener("scroll", () => closeConversationContextMenu(), { passive: true });
 
 function renderSettingsProjects() {
   $("#settingsProjectList").innerHTML = projects.length ? projects.map((project) => `<div class="project-setting"><i class="fa-regular fa-folder"></i><span><strong>${escapeHtml(project.name)}</strong><small>${escapeHtml(project.path)}</small></span><button data-remove-project="${escapeHtml(project.id)}" title="Listeden kaldır"><i class="fa-solid fa-trash-can"></i></button></div>`).join("") : '<div class="model-empty">Kayıtlı proje yok.</div>';
@@ -7095,7 +7733,8 @@ async function createMissingProjectMemory(project, showConfirmation = true) {
     const result = await window.agentHub.generateMemory({
       projectPath,
       name: project?.name || $("#projectName").textContent,
-      rules: userSettings.rulesText || ""
+      rules: userSettings.rulesText || "",
+      skills: activeSkillsPayload()
     });
     if (showConfirmation) toast(`${result.files.length} hafıza dosyası kontrol edildi; eksikler oluşturuldu.`);
     return true;
@@ -7130,6 +7769,28 @@ $("#contextRemoveProject").addEventListener("click", async () => {
   if (contextProjectId) await removeProjectRecord(contextProjectId);
 });
 $("#refreshEngines").addEventListener("click", () => detectEngines(false));
+$("#checkEngineUpdates")?.addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    Object.keys(availableModels).forEach((id) => { delete availableModels[id]; delete availableModelsAt[id]; });
+    const results = await window.agentHub.checkEngineUpdates();
+    const updated = results.filter((item) => item.updated);
+    const failed = results.filter((item) => item.error);
+    const manual = results.filter((item) => item.global && item.skipped && !["busy", "yakında denetlendi"].includes(item.skipped));
+    if (manual.length) toast(`Otomatik güncellenemeyenler: ${manual.map((item) => `${engines.find((engine) => engine.id === item.id)?.name || item.id} (${item.skipped})`).join(", ")}`);
+    const busy = results.some((item) => item.skipped === "busy");
+    if (updated.length) toast(`${updated.length} motor güncellendi; model listeleri yenilendi.`);
+    else if (busy) toast("Çalışan görevler bitince güncellemeler yeniden denenecek.");
+    else if (!results.length) toast("TaxCLI’nin kurduğu motor yok; global kurulumları kendi araçlarıyla güncelle. Model listeleri yenilendi.");
+    else toast("Tüm motorlar güncel; model listeleri yenilendi.");
+    if (failed.length) toast(`Denetlenemedi: ${failed.map((item) => `${item.id} (${item.error})`).join(", ")}`, "error");
+  } catch (error) {
+    toast(`Güncellemeler denetlenemedi: ${error.message}`, "error");
+  } finally {
+    button.disabled = false;
+  }
+});
 function renderUpdateState(event) {
   const phase = event.phase || event.type;
   const status = $("#updateStatus");
@@ -7164,6 +7825,125 @@ $("#installUpdate")?.addEventListener("click", async () => {
   if (!(await askUserConfirmation({ title: "Güncelleme kurulsun mu?", message: "TaxCLI yeniden başlatılacak ve indirilen sürüm kurulacak.", confirmLabel: "Kur ve yeniden başlat", tone: "info", eyebrow: "GÜNCELLEME HAZIR", icon: "fa-solid fa-cloud-arrow-down" }))) return;
   try { await window.agentHub.installUpdate(); } catch (error) { toast(error.message, "error"); }
 });
+// ── Computer control settings ────────────────────────────────────────────
+function computerCapabilityIcon(key) {
+  return ({ screen: "fa-display", windows: "fa-window-restore", mouse: "fa-computer-mouse", keyboard: "fa-keyboard", clipboard: "fa-clipboard", apps: "fa-arrow-up-right-from-square" })[key] || "fa-circle";
+}
+
+function renderComputerControl(status) {
+  if (!status || !$("#computerEnabled")) return;
+  window.__taxcliComputerStatus = status;
+  $("#computerEnabled").checked = Boolean(status.enabled);
+  $("#computerRequireApproval").checked = status.requireApproval !== false;
+  $("#computerStopped").hidden = !(status.enabled && status.stopped);
+  if (status.killShortcut) $("#computerShortcut").textContent = status.killShortcut.replace("Control", "Ctrl").replace("Escape", "Esc").replaceAll("+", "+");
+  const granted = Object.entries(status.capabilities || {}).filter(([, on]) => on).map(([key]) => status.catalog?.[key]?.label || key);
+  $("#computerStateText").textContent = !status.enabled
+    ? "Kapalı. Açtığında Codex, Claude Code ve OpenCode koşularına yerleşik taxcli_computer aracı eklenir."
+    : status.stopped
+      ? "Açık ama acil durdurma etkin; eylemler reddediliyor."
+      : `Açık · ${granted.length ? granted.join(", ") : "hiçbir izin seçilmedi"}${status.requireApproval !== false ? " · her eylem onaylı" : " · onaysız"}`;
+  const catalog = status.catalog || {};
+  $("#computerCapabilities").innerHTML = Object.keys(catalog).map((key) => `
+    <label class="computer-cap ${status.capabilities?.[key] ? "on" : ""}">
+      <span class="computer-cap-icon"><i class="fa-solid ${computerCapabilityIcon(key)}"></i></span>
+      <span class="computer-cap-copy"><strong>${escapeHtml(catalog[key].label)}${catalog[key].risk === "high" ? '<em class="computer-risk">Yüksek risk</em>' : ""}</strong><small>${escapeHtml(catalog[key].detail)}</small></span>
+      <input type="checkbox" class="s-switch" data-computer-cap="${escapeHtml(key)}" ${status.capabilities?.[key] ? "checked" : ""} ${status.enabled ? "" : "disabled"} />
+    </label>`).join("");
+  $$("[data-computer-cap]").forEach((input) => input.addEventListener("change", async () => {
+    const key = input.dataset.computerCap;
+    if (input.checked && catalog[key]?.risk === "high" && !(await askUserConfirmation({ title: `${catalog[key].label} izni verilsin mi?`, message: "Ajanlar bu izinle bilgisayarında senin adına girdi gönderebilir. Her eylemde onay istemeyi açık tutman önerilir.", confirmLabel: "İzin ver", tone: "danger", eyebrow: "BİLGİSAYAR KONTROLÜ", icon: "fa-solid fa-triangle-exclamation" }))) {
+      input.checked = false;
+      return;
+    }
+    try { renderComputerControl(await window.agentHub.updateComputerControl({ capabilities: { [key]: input.checked } })); }
+    catch (error) { toast(error.message, "error"); refreshComputerControl(); }
+  }));
+  const log = Array.isArray(status.recent) ? status.recent : [];
+  $("#computerLog").innerHTML = log.length
+    ? log.slice(0, 30).map((entry) => `<div class="computer-log-row ${entry.allowed ? "ok" : "denied"}"><i class="fa-solid ${entry.allowed ? "fa-check" : "fa-ban"}"></i><span><strong>${escapeHtml(entry.summary || entry.tool)}</strong><small>${escapeHtml(entry.allowed ? (entry.foreground?.title || entry.foreground?.process || "") : entry.reason || "Reddedildi")}</small></span><time>${escapeHtml(new Date(entry.at).toLocaleTimeString("tr-TR"))}</time></div>`).join("")
+    : '<div class="notification-empty">Henüz eylem yok.</div>';
+}
+
+async function refreshComputerControl() {
+  if (!window.agentHub.getComputerControl) return;
+  try { renderComputerControl(await window.agentHub.getComputerControl()); } catch (error) { toast(error.message, "error"); }
+}
+
+$("#computerEnabled")?.addEventListener("change", async (event) => {
+  const input = event.currentTarget;
+  if (input.checked && !(await askUserConfirmation({ title: "Bilgisayar kontrolü açılsın mı?", message: "Desteklenen ajanlar ekranını görebilecek ve izin verdiğin araçlarla bilgisayarını kullanabilecek. Eylemler TaxCLI tarafından denetlenir, kaydedilir ve Ctrl+Alt+Esc ile anında durdurulabilir.", confirmLabel: "Aç", tone: "info", eyebrow: "BİLGİSAYAR KONTROLÜ", icon: "fa-solid fa-computer-mouse" }))) {
+    input.checked = false;
+    return;
+  }
+  try { renderComputerControl(await window.agentHub.updateComputerControl({ enabled: input.checked })); }
+  catch (error) { toast(error.message, "error"); refreshComputerControl(); }
+});
+$("#computerRequireApproval")?.addEventListener("change", async (event) => {
+  const input = event.currentTarget;
+  if (!input.checked && !(await askUserConfirmation({ title: "Onaylar kapatılsın mı?", message: "Ajanlar izin verdiğin araçları her seferinde sormadan kullanır. Yalnızca güvendiğin, izlediğin görevlerde kapat.", confirmLabel: "Onayları kapat", tone: "danger", eyebrow: "BİLGİSAYAR KONTROLÜ", icon: "fa-solid fa-triangle-exclamation" }))) {
+    input.checked = true;
+    return;
+  }
+  try { renderComputerControl(await window.agentHub.updateComputerControl({ requireApproval: input.checked })); }
+  catch (error) { toast(error.message, "error"); refreshComputerControl(); }
+});
+$("#computerStop")?.addEventListener("click", async () => {
+  try { renderComputerControl({ ...(await window.agentHub.stopComputerControl()), killShortcut: window.__taxcliComputerStatus?.killShortcut }); toast("Bilgisayar kontrolü durduruldu."); }
+  catch (error) { toast(error.message, "error"); }
+});
+$("#computerResume")?.addEventListener("click", async () => {
+  try { renderComputerControl(await window.agentHub.updateComputerControl({ enabled: true, resume: true })); }
+  catch (error) { toast(error.message, "error"); }
+});
+$("#computerRefresh")?.addEventListener("click", refreshComputerControl);
+window.agentHub.onComputerStatus?.((status) => renderComputerControl({ ...status, killShortcut: window.__taxcliComputerStatus?.killShortcut }));
+
+// Managed engine installs (TaxCLI downloads the CLI into its own folder).
+// Hoisted helpers (no top-level const): connection cards render before this point runs.
+function engineInstallProgressMap() {
+  if (!window.__taxcliEngineInstallProgress) window.__taxcliEngineInstallProgress = new Map();
+  return window.__taxcliEngineInstallProgress;
+}
+
+function engineInstallPhaseLabel(phase) {
+  return ({ preparing: "Hazırlanıyor…", downloading: "İndiriliyor", extracting: "Açılıyor…" })[phase] || "";
+}
+
+function engineInstallLabel(engineId, info = {}, fallback = "") {
+  const runtimeId = engineId === "nvidia" ? "opencode" : engineId;
+  const progress = engineInstallProgressMap().get(runtimeId);
+  if (progress && engineInstallPhaseLabel(progress.phase)) {
+    const percent = progress.phase === "downloading" && Number.isFinite(progress.percent) ? ` %${progress.percent}` : "";
+    return `<i class="fa-solid fa-spinner fa-spin"></i> ${engineInstallPhaseLabel(progress.phase)}${percent}`;
+  }
+  return fallback || (info.managedSupported ? "TaxCLI içine kur" : "CLI kur");
+}
+
+window.agentHub.onEngineRuntimeProgress?.((progress) => {
+  if (!progress?.id) return;
+  const engineInstallProgress = engineInstallProgressMap();
+  engineInstallProgress.set(progress.id, progress);
+  const label = engines.find((engine) => engine.id === progress.id)?.name || progress.id;
+  const targets = progress.id === "opencode" ? ["opencode", "nvidia"] : [progress.id];
+  for (const engineId of targets) {
+    document.querySelectorAll(`[data-install-engine="${engineId}"], [data-install-engine-progress="${engineId}"]`).forEach((button) => {
+      button.disabled = Boolean(engineInstallPhaseLabel(progress.phase));
+      button.innerHTML = engineInstallLabel(engineId, { managedSupported: true }, button.matches("[data-wizard-install]") ? "Kur" : "");
+    });
+  }
+  if (progress.phase === "done" || progress.phase === "error") {
+    engineInstallProgress.delete(progress.id);
+    if (progress.phase === "done") targets.forEach((engineId) => { delete availableModels[engineId]; delete availableModelsAt[engineId]; localStorage.removeItem(`agenthub:${engineId}-model-cache`); });
+    if (progress.phase === "done" && progress.id !== "node") {
+      if (progress.update) pushNotification({ type: "success", title: `${label} güncellendi`, message: `${progress.global ? "Bilgisayarındaki kurulum" : "TaxCLI kopyası"} sürüm ${progress.version} oldu. Yeni modeller model listesinde.` });
+      else toast(`${label} hazır (${progress.version}). Şimdi hesabınla giriş yapabilirsin.`);
+    }
+    if (progress.phase === "error") toast(`${label} kurulamadı: ${progress.error}`, "error");
+    detectEngines(true).then(() => { if (!$("#onboardingModal")?.hidden) renderOnboarding(); }).catch(() => {});
+  }
+});
+
 window.agentHub.onUpdateEvent?.((event) => {
   renderUpdateState(event);
   if (event.type === "downloaded") pushNotification({ type: "update", title: "TaxCLI " + event.version + " hazır", message: "Güncelleme arka planda indirildi. Uygun olduğunda Ayarlar → Genel bölümünden kurup yeniden başlatabilirsin." });
@@ -7524,7 +8304,91 @@ $("#exportSecurityAudit")?.addEventListener("click", async () => {
 $("#rebuildIndexHint")?.addEventListener("click", () => {
   createMissingProjectMemory(projects.find((project) => project.id === selectedProjectId));
 });
-$("#profileMenuButton").addEventListener("click", (event) => { event.stopPropagation(); toggleMenu("profileMenu"); });
+$("#profileMenuButton").addEventListener("click", (event) => {
+  event.stopPropagation();
+  syncProfileMenu();
+  toggleMenu("profileMenu");
+  if ($("#profileMenu").classList.contains("open")) $("#profileMenu button")?.focus({ preventScroll: true });
+});
+
+const PROFILE_LINKS = Object.freeze({
+  help: "https://github.com/Taxperia/TaxCLI/issues/new/choose",
+  learn: "https://github.com/Taxperia/TaxCLI#readme",
+  changelog: "https://github.com/Taxperia/TaxCLI/blob/main/CHANGELOG.md"
+});
+
+function closeProfileMenu() {
+  toggleMenu("profileMenu", false);
+  setProfileLanguageMenu(false);
+}
+
+function setProfileLanguageMenu(open) {
+  $("#profileLanguageMenu")?.classList.toggle("open", open);
+  $("#profileLanguageButton")?.setAttribute("aria-expanded", String(open));
+}
+
+async function syncProfileMenu() {
+  $("#profileMenuName").textContent = $("#profileName").textContent;
+  $("#profileMenuAvatar").textContent = $("#profileAvatar").textContent;
+  const shortcut = userSettings.shortcuts?.openSettings || "";
+  const kbd = $('#profileMenu [data-view-target="userSettings"] kbd');
+  if (kbd) { kbd.textContent = shortcut.replaceAll("+", " "); kbd.hidden = !shortcut; }
+  const runs = runMeta.size;
+  $("#profileUsageHint").textContent = runs ? `${runs} aktif` : "";
+  try {
+    const status = await window.agentHub.getUpdateStatus?.();
+    if (status?.currentVersion) $("#profileMenuMeta").textContent = `Yerel çalışma alanı · v${status.currentVersion}`;
+  } catch { /* version is decorative */ }
+}
+
+$("#profileLanguageButton")?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setProfileLanguageMenu(!$("#profileLanguageMenu").classList.contains("open"));
+});
+$(".profile-submenu-wrap")?.addEventListener("mouseenter", () => setProfileLanguageMenu(true));
+$(".profile-submenu-wrap")?.addEventListener("mouseleave", () => setProfileLanguageMenu(false));
+$$("#profileMenu [data-profile-settings]").forEach((button) => button.addEventListener("click", () => {
+  closeProfileMenu();
+  showView("userSettings");
+  showSettingsSection(button.dataset.profileSettings);
+}));
+$$("#profileMenu [data-profile-link]").forEach((button) => button.addEventListener("click", async () => {
+  closeProfileMenu();
+  try { await window.agentHub.openExternal(PROFILE_LINKS[button.dataset.profileLink]); }
+  catch (error) { toast(error.message, "error"); }
+}));
+$("#profileDisconnect")?.addEventListener("click", async () => {
+  closeProfileMenu();
+  if (!(await askUserConfirmation({ title: "Mobil bağlantı kesilsin mi?", message: "Mobil erişim durdurulur ve eşleştirilmiş tüm telefonların oturumu iptal edilir. Yeniden bağlanmak için yeni QR kod gerekir.", confirmLabel: "Bağlantıyı kes", tone: "warning", eyebrow: "MOBİL ERİŞİM", icon: "fa-solid fa-link-slash" }))) return;
+  try {
+    await window.agentHub.stopMobileAccess();
+    await window.agentHub.revokeMobileSessions().catch(() => {});
+    toast("Mobil bağlantı kesildi ve tüm eşleşmeler iptal edildi.");
+    refreshMobileAccessStatus?.();
+  } catch (error) { toast(error.message, "error"); }
+});
+$("#profileQuit")?.addEventListener("click", async () => {
+  closeProfileMenu();
+  if ((runMeta.size || activeOfficeJobId) && !(await askUserConfirmation({ title: "TaxCLI kapatılsın mı?", message: "Çalışan ajan görevleri durdurulacak.", confirmLabel: "Kapat", tone: "danger", eyebrow: "ÇIKIŞ", icon: "fa-solid fa-power-off" }))) return;
+  try { await window.agentHub.quitApp(); } catch (error) { toast(error.message, "error"); }
+});
+$("#profileMenu")?.addEventListener("keydown", (event) => {
+  const items = $$("#profileMenu button:not([disabled])").filter((button) => button.offsetParent !== null);
+  const index = items.indexOf(document.activeElement);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+  } else if (event.key === "ArrowRight" && document.activeElement?.id === "profileLanguageButton") {
+    setProfileLanguageMenu(true);
+    $("#profileLanguageMenu button")?.focus();
+  } else if (event.key === "ArrowLeft" && document.activeElement?.closest("#profileLanguageMenu")) {
+    setProfileLanguageMenu(false);
+    $("#profileLanguageButton").focus();
+  } else if (event.key === "Escape") {
+    closeProfileMenu();
+    $("#profileMenuButton").focus();
+  }
+});
 $$("[data-view-target]").forEach((button) => button.addEventListener("click", () => { showView(button.dataset.viewTarget); $$(".popup-menu").forEach((menu) => menu.classList.remove("open")); }));
 $("#clearHistory").addEventListener("click", async () => {
   if (projectRuns.has(projectKey())) return toast("Bu sohbetin çalışan görevini önce durdurun.", "error");
@@ -7584,6 +8448,10 @@ $("#confirmPlugin").addEventListener("click", async () => {
     if (selectedPlugin.auth === "cloudflare-token") {
       closeModal("pluginModal");
       openApiKeyModal("cloudflare");
+      return;
+    }
+    if (selectedPlugin.auth === "mcp-remote") {
+      await confirmRemotePlugin(selectedPlugin);
       return;
     }
     if (selectedPlugin.auth === "config" || !selectedPlugin.ready) {
@@ -7872,7 +8740,32 @@ document.addEventListener("keydown", (event) => {
   if (action === "toggleSubagents") toggleSubagentMode();
   if (action === "openSettings") showView("userSettings");
   if (action === "openNotifications") toggleNotificationDrawer();
+  if (action === "toggleSidebar") setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed"));
 });
+
+// Collapsible sidebar: when collapsed, hovering the left edge slides it in as an overlay.
+function setSidebarCollapsed(collapsed) {
+  document.body.classList.toggle("sidebar-collapsed", collapsed);
+  document.body.classList.remove("sidebar-peek");
+  localStorage.setItem("taxcli:sidebar-collapsed", collapsed ? "1" : "0");
+  const label = collapsed ? "Kenar çubuğunu aç" : "Kenar çubuğunu kapat";
+  $("#sidebarToggle")?.setAttribute("aria-label", label);
+  $("#sidebarToggle")?.setAttribute("title", `${label} (${userSettings.shortcuts?.toggleSidebar || "Ctrl+B"})`);
+}
+{
+  let peekTimer = 0;
+  const openPeek = () => { if (!document.body.classList.contains("sidebar-collapsed")) return; clearTimeout(peekTimer); document.body.classList.add("sidebar-peek"); };
+  const closePeek = () => { clearTimeout(peekTimer); peekTimer = setTimeout(() => {
+    if ($(".sidebar .popup-menu.open")) return;
+    document.body.classList.remove("sidebar-peek");
+  }, 220); };
+  $("#sidebarToggle")?.addEventListener("click", () => setSidebarCollapsed(!document.body.classList.contains("sidebar-collapsed")));
+  $("#sidebarExpand")?.addEventListener("click", () => setSidebarCollapsed(false));
+  $("#sidebarHoverZone")?.addEventListener("mouseenter", openPeek);
+  $(".sidebar")?.addEventListener("mouseenter", openPeek);
+  $(".sidebar")?.addEventListener("mouseleave", closePeek);
+  setSidebarCollapsed(localStorage.getItem("taxcli:sidebar-collapsed") === "1");
+}
 
 window.agentHub.onMobilePrompt?.(async (payload) => {
   const requestId = String(payload?.requestId || "");
@@ -8058,7 +8951,7 @@ async function executeWorkbenchAgent(options) {
       allowShell: options.allowShell ?? userSettings.allowShell !== false,
       allowMcp: options.allowMcp ?? false, mcpConfig: options.mcpConfig || "", useWorktrees: false,
       useMemory: options.useMemory ?? userSettings.useMemory !== false,
-      rules: options.rules ?? userSettings.rulesText ?? "", skillsPaths: options.skillsPaths ?? userSettings.skillsPaths ?? "",
+      rules: options.rules ?? userSettings.rulesText ?? "", skillsPaths: options.skillsPaths ?? userSettings.skillsPaths ?? "", skills: options.skills ?? activeSkillsPayload(),
       knowledgeIds: options.role === "judge" ? [] : options.knowledgeIds,
       indexIgnore: true, arenaId: options.arenaId || "", workbenchRole: options.role || "agent", recipeId: options.recipeId || ""
     });
@@ -8148,9 +9041,292 @@ window.matchMedia?.("(prefers-color-scheme: light)")?.addEventListener?.("change
   if (userSettings.theme === "system") applyTheme("system");
 });
 setupComposerImageDrop();
+// ── Composer skins (Ayarlar → Görünüm → Sohbet kutusu) ─────────────────
+// Skins only restyle the existing composer; the engine strip is moved, never rebuilt, so its handlers survive.
+function composerSkinList() {
+  return [
+    { id: "hap", label: "Hap", note: "Varsayılan" },
+    { id: "classic", label: "Klasik", note: "Önceki görünüm" },
+    { id: "tabs", label: "Üst şerit", note: "Motorlar sekmede" },
+    { id: "dock", label: "Dock", note: "Altta motor çubuğu" },
+    { id: "glow", label: "Işıklı kenar", note: "Ayarlanabilir ışık" },
+    { id: "browser", label: "Tarayıcı sekmeleri", note: "Motor başına sekme" },
+    { id: "context", label: "Bağlam katmanı", note: "Proje ve durum şeridi" },
+    { id: "focus", label: "Sade odak", note: "Büyük, çizgili alan" },
+    { id: "paper", label: "Kağıt", note: "Sıcak tonlar" }
+  ];
+}
+
+function composerSkinSettings() {
+  const skins = composerSkinList().map((item) => item.id);
+  const glow = userSettings.composerGlow && typeof userSettings.composerGlow === "object" ? userSettings.composerGlow : {};
+  return {
+    skin: skins.includes(userSettings.composerSkin) ? userSettings.composerSkin : "hap",
+    glow: {
+      color: /^#[0-9a-f]{6}$/i.test(glow.color || "") ? glow.color : "",
+      animated: glow.animated !== false,
+      animation: ["spin", "pulse", "flow", "shimmer"].includes(glow.animation) ? glow.animation : "spin",
+      speed: ["slow", "normal", "fast"].includes(glow.speed) ? glow.speed : "normal"
+    }
+  };
+}
+
+function saveComposerSkinSettings(patch = {}) {
+  const current = composerSkinSettings();
+  userSettings.composerSkin = patch.skin || current.skin;
+  userSettings.composerGlow = { ...current.glow, ...(patch.glow || {}) };
+  localStorage.setItem("agenthub:user-settings", JSON.stringify(userSettings));
+  applyComposerSkin();
+}
+
+function applyComposerSkin() {
+  const { skin, glow } = composerSkinSettings();
+  const body = document.body;
+  composerSkinList().forEach((item) => body.classList.remove(`cs-${item.id}`));
+  body.classList.add(`cs-${skin}`);
+  body.classList.toggle("glow-animated", glow.animated);
+  body.dataset.glowAnim = glow.animation;
+  body.dataset.glowSpeed = glow.speed;
+  if (glow.color) { body.dataset.glowColor = glow.color; body.style.setProperty("--cs-glow-base", glow.color); }
+  else { delete body.dataset.glowColor; body.style.removeProperty("--cs-glow-base"); }
+
+  const wrap = document.querySelector("#workspaceView .composer-wrap");
+  const composer = wrap?.querySelector(".composer");
+  const strip = document.getElementById("engineStrip");
+  if (composer && strip) {
+    let bar = document.getElementById("composerContextBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "composerContextBar";
+      bar.className = "composer-context-bar";
+      bar.setAttribute("aria-label", "Çalışma bağlamı");
+    }
+    arrangeComposerMetaRow(composer, skin === "hap");
+    if (skin === "hap" || skin === "tabs") composer.insertBefore(strip, composer.firstChild);
+    else if (skin === "dock") composer.after(strip);
+    else composer.before(strip);
+    composer.before(bar);
+    updateComposerContextBar();
+    const prompt = document.getElementById("prompt");
+    if (prompt) {
+      prompt.dataset.fullPlaceholder ||= prompt.placeholder;
+      prompt.placeholder = skin === "hap" ? "Bir görev tarif et…" : prompt.dataset.fullPlaceholder;
+    }
+  }
+  renderComposerSkinSettings();
+}
+
+// Hap keeps one clean input row; approval (as text), run tuning and the model picker move to a row below.
+// Each control keeps a comment marker at its original spot so other skins get the original layout back.
+function arrangeComposerMetaRow(composer, enabled) {
+  const approvalButton = document.getElementById("approvalButton");
+  const approvalMenu = document.getElementById("approvalMenu");
+  const tuning = composer.querySelector(".tuning-anchor") || document.querySelector("#workspaceView .tuning-anchor");
+  const model = composer.querySelector(".model-anchor") || document.querySelector("#workspaceView .model-anchor");
+  if (!approvalButton || !approvalMenu || !tuning || !model) return;
+  const markers = arrangeComposerMetaRow.markers ||= new Map();
+  for (const node of [approvalButton, tuning, model]) {
+    if (!markers.has(node)) { const marker = document.createComment("composer-slot"); node.before(marker); markers.set(node, marker); }
+  }
+  let row = document.getElementById("composerMetaRow");
+  let approvalAnchor = document.getElementById("composerApprovalAnchor");
+  if (enabled) {
+    if (!row) { row = document.createElement("div"); row.id = "composerMetaRow"; row.className = "composer-meta"; }
+    if (!approvalAnchor) { approvalAnchor = document.createElement("div"); approvalAnchor.id = "composerApprovalAnchor"; approvalAnchor.className = "menu-anchor approval-anchor"; }
+    approvalAnchor.append(approvalButton, approvalMenu);
+    const spacer = row.querySelector(".composer-meta-spacer") || Object.assign(document.createElement("span"), { className: "composer-meta-spacer" });
+    row.replaceChildren(approvalAnchor, spacer, tuning, model);
+    composer.append(row);
+  } else {
+    markers.get(approvalButton).after(approvalButton, approvalMenu);
+    markers.get(tuning).after(tuning);
+    markers.get(model).after(model);
+    row?.remove();
+  }
+}
+
+function updateComposerContextBar() {
+  const bar = document.getElementById("composerContextBar");
+  if (!bar) return;
+  const engine = routingScope === "all" ? "Tüm AI’lar" : (engines.find((item) => item.id === activeEngine)?.name || activeEngine);
+  const project = document.getElementById("projectName")?.textContent || "Proje seçilmedi";
+  const approval = document.getElementById("approvalLabel")?.textContent || "";
+  const trusted = Boolean(workspaceTrustState?.trusted);
+  bar.innerHTML = `<span class="ccb-item"><i class="fa-regular fa-folder" aria-hidden="true"></i><strong>${escapeHtml(project)}</strong></span><span class="ccb-sep">/</span><span class="ccb-item"><i class="fa-solid fa-robot" aria-hidden="true"></i>${escapeHtml(engine)}</span><span class="ccb-sep">/</span><span class="ccb-item"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>${escapeHtml(approval)}</span><span class="ccb-item ccb-trust ${trusted ? "ok" : ""}"><span class="ccb-dot"></span>${trusted ? "Çalışma alanı güvenilir" : "Güven onayı bekleniyor"}</span>`;
+}
+
+function composerSkinPreview(id) {
+  const lines = '<b class="l" style="width:70%"></b><b class="l" style="width:45%"></b>';
+  const chips = '<span class="row"><i class="chip on"></i><i class="chip"></i><i class="chip"></i><i class="chip"></i></span>';
+  const previews = {
+    hap: '<span class="card"><i class="dot on"></i><i class="dot"></i><i class="dot"></i><b class="l" style="flex:1;margin:0 6px"></b><i class="send round"></i></span>',
+    classic: `${chips}<span class="card">${lines}<span class="row"><i class="send"></i></span></span>`,
+    tabs: `<span class="card"><span class="tabs"><i class="chip on"></i><i class="chip"></i><i class="chip"></i><i class="chip"></i></span><span class="body">${lines}<span class="row"><i class="send"></i></span></span></span>`,
+    dock: `<span class="card">${lines}<span class="row"><i class="send round"></i></span></span><span class="dock"><i class="tile"></i><i class="tile"></i><i class="tile on"></i><i class="tile"></i><i class="tile"></i></span>`,
+    glow: `<span class="card">${lines}<span class="row"><i class="send"></i></span></span>`,
+    browser: `<span class="tabs"><i class="tab on"></i><i class="tab"></i><i class="tab"></i></span><span class="card">${lines}<span class="row"><i class="send"></i></span></span>`,
+    context: `<span class="bar"><i class="chip on"></i><i class="chip"></i><i class="chip"></i></span><span class="card">${lines}<span class="row"><i class="send"></i></span></span>`,
+    focus: '<span class="row" style="justify-content:center"><i class="chip on"></i><i class="chip"></i><i class="chip"></i></span><span class="under"><b class="l" style="width:60%;height:6px"></b><i class="send round"></i></span>',
+    paper: `<span class="card">${lines}<span class="row"><i class="send"></i></span></span>`
+  };
+  return `<span class="csp" data-skin="${id}" aria-hidden="true">${previews[id] || ""}</span>`;
+}
+
+function renderComposerSkinSettings() {
+  const grid = document.getElementById("composerSkinGrid");
+  if (!grid) return;
+  const { skin, glow } = composerSkinSettings();
+  grid.innerHTML = composerSkinList().map((item) => `<button type="button" class="composer-skin-card ${item.id === skin ? "selected" : ""}" role="radio" aria-checked="${item.id === skin}" data-composer-skin="${item.id}">${composerSkinPreview(item.id)}<span class="theme-card-label"><strong>${escapeHtml(item.label)}<small>${escapeHtml(item.note)}</small></strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span></button>`).join("");
+  grid.querySelectorAll("[data-composer-skin]").forEach((button) => button.addEventListener("click", () => saveComposerSkinSettings({ skin: button.dataset.composerSkin })));
+
+  const options = document.getElementById("composerGlowOptions");
+  options.hidden = skin !== "glow";
+  const colors = ["#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#ec4899", "#a855f7", "#06b6d4"];
+  const isPreset = colors.includes(glow.color);
+  document.getElementById("glowSwatches").innerHTML = `<button type="button" class="glow-swatch default ${glow.color ? "" : "selected"}" data-glow-color="" title="Varsayılan" aria-label="Varsayılan ışık"></button>`
+    + colors.map((color) => `<button type="button" class="glow-swatch ${glow.color === color ? "selected" : ""}" data-glow-color="${color}" data-brand="${color}" title="${color}" aria-label="Işık rengi ${color}"></button>`).join("")
+    + `<label class="glow-custom ${glow.color && !isPreset ? "selected" : ""}" title="Özel renk"><input type="color" id="glowCustomColor" value="${glow.color || "#3b82f6"}" aria-label="Özel ışık rengi"></label>`;
+  document.querySelectorAll("#glowSwatches [data-brand]").forEach((swatch) => { swatch.style.background = swatch.dataset.brand; });
+  document.querySelectorAll("#glowSwatches [data-glow-color]").forEach((button) => button.addEventListener("click", () => saveComposerSkinSettings({ glow: { color: button.dataset.glowColor } })));
+  document.getElementById("glowCustomColor").addEventListener("change", (event) => saveComposerSkinSettings({ glow: { color: event.target.value } }));
+  const animated = document.getElementById("glowAnimated");
+  animated.checked = glow.animated;
+  document.getElementById("glowAnimationRow").hidden = !glow.animated;
+  document.getElementById("glowSpeedRow").hidden = !glow.animated;
+  document.querySelectorAll("[data-glow-anim]").forEach((button) => button.classList.toggle("active", button.dataset.glowAnim === glow.animation));
+  document.querySelectorAll("[data-glow-speed]").forEach((button) => button.classList.toggle("active", button.dataset.glowSpeed === glow.speed));
+}
+
+document.getElementById("glowAnimated")?.addEventListener("change", (event) => saveComposerSkinSettings({ glow: { animated: event.target.checked } }));
+document.querySelectorAll("#glowAnimation [data-glow-anim]").forEach((button) => button.addEventListener("click", () => saveComposerSkinSettings({ glow: { animation: button.dataset.glowAnim } })));
+document.querySelectorAll("#glowSpeed [data-glow-speed]").forEach((button) => button.addEventListener("click", () => saveComposerSkinSettings({ glow: { speed: button.dataset.glowSpeed } })));
+{
+  const observer = new MutationObserver(() => { if (document.body.classList.contains("cs-context")) updateComposerContextBar(); });
+  ["projectName", "approvalLabel", "engineStrip"].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) observer.observe(node, id === "engineStrip" ? { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] } : { childList: true, characterData: true, subtree: true });
+  });
+}
+applyComposerSkin();
+
+// ── Scheduled tasks ─────────────────────────────────────────────────────
+const scheduleApi = window.TaxCliSchedules;
+let schedules = [];
+try { schedules = (JSON.parse(localStorage.getItem("taxcli:schedules") || "[]") || []).map((item) => scheduleApi.normalize(item)); } catch { schedules = []; }
+schedules = schedules.map((item) => item.nextRunAt || !item.enabled ? item : scheduleApi.withNextRun(item));
+
+function persistSchedules() {
+  localStorage.setItem("taxcli:schedules", JSON.stringify(schedules));
+}
+
+function relativeTime(iso) {
+  if (!iso) return "—";
+  const diff = new Date(iso).getTime() - Date.now();
+  const minutes = Math.round(Math.abs(diff) / 60000);
+  const text = minutes < 1 ? "şimdi" : minutes < 60 ? `${minutes} dk` : minutes < 1440 ? `${Math.round(minutes / 60)} sa` : `${Math.round(minutes / 1440)} gün`;
+  return minutes < 1 ? text : diff >= 0 ? `${text} sonra` : `${text} önce`;
+}
+
+function renderSchedules() {
+  const list = $("#scheduleList");
+  if (!list) return;
+  const active = schedules.filter((item) => item.enabled);
+  const upcoming = active.filter((item) => item.nextRunAt).sort((a, b) => a.nextRunAt.localeCompare(b.nextRunAt))[0];
+  $("#scheduleSummary").innerHTML = `<div class="page-stat"><strong>${schedules.length}</strong><small>Toplam zamanlama</small></div><div class="page-stat"><strong>${active.length}</strong><small>Etkin</small></div><div class="page-stat"><strong>${upcoming ? escapeHtml(relativeTime(upcoming.nextRunAt)) : "—"}</strong><small>${upcoming ? `Sıradaki: ${escapeHtml(upcoming.title)}` : "Sıradaki çalışma yok"}</small></div>`;
+  if (!schedules.length) {
+    list.innerHTML = '<div class="page-empty"><i class="fa-regular fa-calendar-plus"></i><strong>Henüz zamanlanmış görev yok</strong><small>Günlük kod incelemesi, haftalık bağımlılık kontrolü veya sabah raporu gibi işleri zamanla.</small><button class="primary-button" type="button" data-schedule-new><i class="fa-solid fa-plus"></i> İlk zamanlamayı oluştur</button></div>';
+  } else {
+    list.innerHTML = schedules.map((item) => {
+      const project = projects.find((entry) => entry.id === item.projectId);
+      const engine = engines.find((entry) => entry.id === item.engineId);
+      return `<article class="schedule-card ${item.enabled ? "" : "paused"}">
+        <span class="schedule-icon"><i class="fa-regular ${item.frequency === "once" ? "fa-calendar" : "fa-clock"}"></i></span>
+        <div class="schedule-copy"><strong>${escapeHtml(item.title)}</strong><p>${escapeHtml(item.prompt.slice(0, 160))}</p>
+          <div class="schedule-meta"><span><i class="fa-solid fa-repeat"></i>${escapeHtml(scheduleApi.describe(item))}</span><span><i class="fa-regular fa-folder"></i>${escapeHtml(project?.name || "Proje bulunamadı")}</span><span>${engine ? renderEngineLogo(engine) : '<i class="fa-solid fa-robot"></i>'}${escapeHtml(engine?.name || "Varsayılan AI")}</span></div></div>
+        <div class="schedule-side"><small>${item.enabled ? (item.nextRunAt ? `Sonraki: ${escapeHtml(new Date(item.nextRunAt).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }))}` : "Tamamlandı") : "Duraklatıldı"}</small>${item.lastRunAt ? `<small>Son: ${escapeHtml(relativeTime(item.lastRunAt))}</small>` : ""}
+          <div class="schedule-actions"><input type="checkbox" class="s-switch" data-schedule-toggle="${escapeHtml(item.id)}" ${item.enabled ? "checked" : ""} aria-label="Zamanlamayı etkinleştir" /><button class="ghost-button" type="button" data-schedule-run="${escapeHtml(item.id)}" title="Şimdi çalıştır"><i class="fa-solid fa-play"></i></button><button class="ghost-button" type="button" data-schedule-edit="${escapeHtml(item.id)}" title="Düzenle"><i class="fa-solid fa-pen"></i></button><button class="ghost-button danger" type="button" data-schedule-delete="${escapeHtml(item.id)}" title="Sil"><i class="fa-regular fa-trash-can"></i></button></div></div>
+      </article>`;
+    }).join("");
+  }
+  list.querySelector("[data-schedule-new]")?.addEventListener("click", () => openScheduleForm());
+  list.querySelectorAll("[data-schedule-toggle]").forEach((input) => input.addEventListener("change", () => {
+    schedules = schedules.map((item) => item.id === input.dataset.scheduleToggle ? scheduleApi.withNextRun({ ...item, enabled: input.checked }) : item);
+    persistSchedules(); renderSchedules();
+  }));
+  list.querySelectorAll("[data-schedule-edit]").forEach((button) => button.addEventListener("click", () => openScheduleForm(schedules.find((item) => item.id === button.dataset.scheduleEdit))));
+  list.querySelectorAll("[data-schedule-run]").forEach((button) => button.addEventListener("click", () => runSchedule(schedules.find((item) => item.id === button.dataset.scheduleRun), true)));
+  list.querySelectorAll("[data-schedule-delete]").forEach((button) => button.addEventListener("click", async () => {
+    const item = schedules.find((entry) => entry.id === button.dataset.scheduleDelete);
+    if (!item || !(await askUserConfirmation({ title: `“${item.title}” silinsin mi?`, message: "Zamanlama kaldırılır; daha önce kuyruğa eklenen görevler etkilenmez.", confirmLabel: "Sil", tone: "danger", eyebrow: "ZAMANLAMA", icon: "fa-regular fa-calendar-xmark" }))) return;
+    schedules = schedules.filter((entry) => entry.id !== item.id);
+    persistSchedules(); renderSchedules();
+  }));
+}
+
+function openScheduleForm(item = null) {
+  const form = $("#scheduleForm");
+  form.hidden = false;
+  $("#scheduleProject").innerHTML = projects.map((project) => `<option value="${escapeHtml(project.id)}">${escapeHtml(project.name)}</option>`).join("") || '<option value="">Önce bir proje ekle</option>';
+  $("#scheduleEngine").innerHTML = engines.map((engine) => `<option value="${escapeHtml(engine.id)}">${escapeHtml(engine.name)}</option>`).join("");
+  const value = item || scheduleApi.normalize({ projectId: selectedProjectId || projects[0]?.id || "", engineId: activeEngine, date: new Date().toISOString().slice(0, 10) });
+  for (const key of ["id", "title", "prompt", "projectId", "engineId", "frequency", "time", "date", "weekday"]) if (form.elements[key]) form.elements[key].value = !item && (key === "id" || key === "title") ? "" : String(value[key] ?? "");
+  syncScheduleFrequency();
+  form.elements.title.focus();
+}
+
+function syncScheduleFrequency() {
+  const frequency = $("#scheduleFrequency").value;
+  $$("[data-schedule-only]").forEach((field) => { field.hidden = field.dataset.scheduleOnly !== frequency; });
+}
+
+async function runSchedule(item, manual = false) {
+  if (!item) return;
+  const project = projects.find((entry) => entry.id === item.projectId);
+  try {
+    if (!project) throw new Error("Zamanlamanın projesi bulunamadı.");
+    const result = await window.agentHub.enqueueTask({ prompt: item.prompt, projectPath: project.path, projectName: project.name, engineId: item.engineId || activeEngine, model: item.model || modelByEngine[item.engineId] || "", agentId: selectedAgentId });
+    taskQueueState = result.state;
+    renderTaskQueue();
+    schedules = schedules.map((entry) => entry.id === item.id ? (manual ? { ...entry, lastRunAt: new Date().toISOString(), lastStatus: "queued" } : scheduleApi.markRan(entry)) : entry);
+    persistSchedules();
+    pushNotification({ type: "success", title: `Zamanlanmış görev: ${item.title}`, message: `${project.name} projesinde kuyruğa eklendi.` });
+    toast(`“${item.title}” görev kuyruğuna eklendi.`);
+    pumpTaskQueue();
+  } catch (error) {
+    schedules = schedules.map((entry) => entry.id === item.id ? (manual ? entry : { ...scheduleApi.markRan(entry), lastStatus: "failed" }) : entry);
+    persistSchedules();
+    toast(`Zamanlanmış görev başlatılamadı: ${error.message}`, "error");
+  }
+  if ($("#schedulesView")?.classList.contains("active")) renderSchedules();
+}
+
+function checkDueSchedules() {
+  const now = new Date();
+  for (const item of schedules.filter((entry) => scheduleApi.isDue(entry, now))) runSchedule(item);
+}
+
+$("#newSchedule")?.addEventListener("click", () => openScheduleForm());
+$("#cancelSchedule")?.addEventListener("click", () => { $("#scheduleForm").hidden = true; });
+$("#scheduleFrequency")?.addEventListener("change", syncScheduleFrequency);
+$("#scheduleForm")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  if (!data.projectId) return toast("Zamanlama için bir proje seç.", "error");
+  const existing = schedules.find((item) => item.id === data.id);
+  const next = scheduleApi.withNextRun({ ...existing, ...data, id: data.id || undefined, weekday: Number(data.weekday), enabled: existing ? existing.enabled : true });
+  schedules = existing ? schedules.map((item) => item.id === existing.id ? next : item) : [next, ...schedules];
+  persistSchedules();
+  form.hidden = true;
+  renderSchedules();
+  toast(existing ? "Zamanlama güncellendi." : "Zamanlama oluşturuldu.");
+});
+setInterval(checkDueSchedules, 30000);
+
 Promise.all([loadProjects(), detectEngines(true)]).then(async () => {
   await refreshTaskQueue().catch(() => {});
   pumpTaskQueue();
+  checkDueSchedules();
   maybeStartOnboarding();
 });
 refreshPluginStatus();

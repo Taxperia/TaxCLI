@@ -222,22 +222,26 @@
     return normalized.filter((member) => member.enabled && member.id !== manager?.id);
   }
 
+  const READ_ONLY_ROLES = Object.freeze(["security", "researcher", "reviewer"]);
+  const IMPLEMENTING_ROLES = Object.freeze(["developer", "frontend", "backend", "designer"]);
+
+  function isReadOnlyRole(role) {
+    return READ_ONLY_ROLES.includes(role);
+  }
+
   function buildPlanningPrompt(task, team) {
     const manager = managerOf(team);
     const workers = workersOf(team);
     const roster = workers.map((worker) => {
       const role = roleDefinition(worker.role);
-      return `- ${worker.id}: ${worker.name} — ${role.label} — ${worker.engineId}${worker.model ? `/${worker.model}` : ""}\n  Yetki: ${worker.instructions || role.defaultInstructions}`;
+      const mode = isReadOnlyRole(worker.role) ? "salt okunur (kod değiştirmez)" : "kod/dosya değiştirebilir";
+      return `- workerId "${worker.id}": ${worker.name} — ${role.label} — ${mode}\n  Uzmanlık: ${worker.instructions || role.defaultInstructions}`;
     }).join("\n");
-    return `[TaxCLI AI OFİSİ — YÖNETİCİ PLANLAMA]
-Sen ${manager?.name || "ofis yöneticisi"} adlı yönetici ajansın. Kullanıcının hedefini uzman çalışanlara paylaştır.
-Bu aşamada dosya değiştirme veya komut çalıştırma. Çalışanların aynı anda ve izole proje kopyalarında çalışacağını varsay.
-
-Dağıtım ilkeleri:
-- Görevi meslek adına göre değil, birbirinden bağımsız teslimat ve dosya/modül sınırlarına göre böl.
-- Bir web ürünü hem arayüz hem sunucu işi gerektiriyorsa frontend/UI ile backend/API-veri-auth işlerini farklı uygun çalışanlara ver.
-- Frontend ve backend arasında endpoint, veri şekli, hata biçimi ve sahip olunan dosyaları kabul ölçütlerinde sözleşme olarak yaz.
-- Aynı dosyayı iki çalışana değiştirtme. Araştırma, güvenlik ve kalite çalışanlarını kod yazanların işini tekrar etmeyecek bağımsız doğrulama görevlerine ata.
+    const ids = workers.map((worker) => `"${worker.id}"`).join(", ");
+    return `[TaxCLI AI OFİSİ — YÖNETİCİ PLANLAMASI]
+Sen ${manager?.name || "ofis yöneticisi"} adlı yöneticisin. Kullanıcının hedefini aşağıdaki uzmanlara paylaştıracaksın.
+Bu aşamada yalnızca plan üretirsin: dosya değiştirme, komut çalıştırma, kullanıcıya soru sorma veya onay bekleme YOK.
+Projeyi anlamak için gerekirse dosyaları okuyabilirsin; ama yanıtın yalnızca aşağıdaki JSON nesnesi olmalı.
 
 KULLANICI HEDEFİ:
 ${String(task || "").trim()}
@@ -245,41 +249,96 @@ ${String(task || "").trim()}
 OFİS KADROSU:
 ${roster || "Etkin çalışan yok."}
 
-Yalnızca aşağıdaki JSON biçiminde yanıt ver:
-{
-  "summary": "kısa yönetim yaklaşımı",
-  "assignments": [
-    {"workerId":"çalışan id", "task":"net teslimat", "acceptance":"kabul ölçütleri", "dependencies":[]}
-  ],
-  "integrationCriteria": ["sonuçları seçme ve birleştirme ölçütü"]
-}
-Her etkin çalışana tam bir görev ver. Görevler çakışmasın, birbirini tamamlasın ve dependencies alanında ihtiyaç duyulan çalışan kimliklerini belirt.`;
+Dağıtım kuralları:
+1. Her etkin çalışana tam olarak bir görev ver; workerId değeri yalnızca şunlardan biri olabilir: ${ids || "—"}.
+2. Görevleri dosya/modül sınırlarına göre böl. Aynı dosyayı iki çalışana verme; "ownedPaths" alanında her çalışanın değiştirebileceği dosya veya klasörleri yaz.
+3. Hem arayüz hem sunucu işi varsa frontend ile backend'e ayrı ver; endpoint, veri şekli ve hata biçimini "acceptance" içinde sözleşme olarak yaz.
+4. Salt okunur çalışanlara (güvenlik, araştırma, kalite) kod yazanların işini tekrar etmeyen inceleme/araştırma görevi ver; ownedPaths boş dizi olsun.
+5. Görev metinleri somut olsun: hangi dosya, hangi davranış, nasıl doğrulanacak. Kullanıcı hedefini olduğu gibi kopyalama.
+6. Hedef küçükse herkese iş uydurma: gereksiz çalışanlara "Kısa bağımsız inceleme yap ve riskleri raporla" gibi salt okunur görev ver.
+
+Yanıt biçimi (başka hiçbir metin, açıklama veya kod bloğu ekleme):
+{"summary":"kısa yönetim yaklaşımı","assignments":[{"workerId":"id","task":"net teslimat","acceptance":"kabul ölçütleri","ownedPaths":["src/..."],"dependencies":[]}],"integrationCriteria":["birleştirme ölçütü"]}`;
+  }
+
+  function candidateJsonObjects(raw) {
+    const candidates = [];
+    for (const match of raw.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) candidates.push(match[1]);
+    // Balanced-brace scan finds an object even when the model wrapped it in prose.
+    for (let start = raw.indexOf("{"); start >= 0; start = raw.indexOf("{", start + 1)) {
+      let depth = 0;
+      let inString = false;
+      let escaped = false;
+      for (let index = start; index < raw.length; index += 1) {
+        const char = raw[index];
+        if (inString) {
+          if (escaped) escaped = false;
+          else if (char === "\\") escaped = true;
+          else if (char === "\"") inString = false;
+          continue;
+        }
+        if (char === "\"") inString = true;
+        else if (char === "{") depth += 1;
+        else if (char === "}") {
+          depth -= 1;
+          if (depth === 0) { candidates.push(raw.slice(start, index + 1)); break; }
+        }
+      }
+      if (candidates.length > 24) break;
+    }
+    return candidates;
   }
 
   function extractJson(text) {
     const raw = String(text || "").trim();
-    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i)?.[1] || raw;
-    const start = fenced.indexOf("{");
-    const end = fenced.lastIndexOf("}");
-    if (start < 0 || end <= start) return null;
-    try { return JSON.parse(fenced.slice(start, end + 1)); } catch { return null; }
+    let best = null;
+    for (const candidate of candidateJsonObjects(raw)) {
+      let parsed = null;
+      try { parsed = JSON.parse(candidate.trim()); } catch { continue; }
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        if (Array.isArray(parsed.assignments)) return parsed;
+        best = best || parsed;
+      }
+    }
+    return best;
+  }
+
+  function fallbackAssignment(worker, task, workers) {
+    const goal = String(task || "").trim();
+    const hasFrontend = workers.some((item) => item.role === "frontend");
+    const hasBackend = workers.some((item) => item.role === "backend");
+    const firstBuilder = workers.find((item) => IMPLEMENTING_ROLES.includes(item.role) && item.role !== "designer");
+    const byRole = {
+      frontend: {
+        task: `Hedefin yalnızca arayüz/istemci katmanını uygula${hasBackend ? "; sunucu ve veri katmanına dokunma, backend çalışanının API sözleşmesini varsay ve raporla" : ""}: ${goal}`,
+        acceptance: "Çalışan arayüz, responsive ve erişilebilir durumlar, entegrasyon noktaları ve doğrulama."
+      },
+      backend: {
+        task: `Hedefin yalnızca sunucu/API/veri katmanını uygula${hasFrontend ? "; arayüz dosyalarına dokunma" : ""}: ${goal}`,
+        acceptance: "Çalışan API/veri katmanı, doğrulama, hata sözleşmesi ve test sonucu."
+      },
+      developer: worker.id === firstBuilder?.id
+        ? { task: `Hedefin çekirdek uygulamasını yap: ${goal}`, acceptance: "Çalışan değişiklik, testler/kontroller ve değişen dosyaların listesi." }
+        : { task: `Ana uygulamayı başka bir çalışan yapıyor; sen yalnızca test ve kenar durum kapsamını ekle: ${goal}`, acceptance: "Yeni veya güncellenmiş testler ve çalıştırma sonucu." },
+      designer: {
+        task: `Uygulama mantığını değiştirmeden yalnızca görsel tasarım, stil ve varlık işini yap: ${goal}`,
+        acceptance: "Stil/varlık değişiklikleri ve kısa tasarım notu; mantık dosyalarına dokunulmamış olmalı."
+      },
+      researcher: { task: `Kod yazmadan hedefi araştır; alternatifleri, riskleri ve öneriyi raporla: ${goal}`, acceptance: "Kanıta dayalı kısa öneri listesi." },
+      security: { task: `Kod yazmadan hedefin güvenlik etkilerini incele ve somut bulgular raporla: ${goal}`, acceptance: "Önem derecesiyle bulgular ve önerilen düzeltmeler." },
+      reviewer: { task: `Kod yazmadan hedefin gereksinimlerini, test ve kalite risklerini incele: ${goal}`, acceptance: "Eksikler, kenar durumları ve doğrulama önerileri." }
+    };
+    const choice = byRole[worker.role] || byRole.reviewer;
+    return { workerId: worker.id, task: choice.task, acceptance: choice.acceptance, ownedPaths: [], dependencies: [] };
   }
 
   function fallbackPlan(task, team) {
     const workers = workersOf(team);
     return {
-      summary: "Görev uzmanlık alanlarına göre paralel olarak bölündü.",
-      assignments: workers.map((worker) => ({
-        workerId: worker.id,
-        task: `${roleDefinition(worker.role).label} sorumluluğunda, yalnızca kendi modül sınırında şu hedefi gerçekleştir: ${String(task || "").trim()}`,
-        acceptance: worker.role === "frontend"
-          ? "Çalışan arayüz, responsive ve erişilebilir durumlar, backend entegrasyon noktaları ve doğrulama sun."
-          : worker.role === "backend"
-            ? "Çalışan API/veri katmanı, doğrulama ve hata sözleşmesi ile test sonucu sun."
-            : "Somut bulgular, uygulanabilir çıktı ve doğrulama sun.",
-        dependencies: []
-      })),
-      integrationCriteria: ["Kullanıcı hedefini karşılama", "Teknik doğruluk", "Güvenlik", "Test edilebilirlik", "Tutarlı kullanıcı deneyimi"]
+      summary: "Yönetici planı okunamadı; görev rollere göre çakışmayacak biçimde bölündü.",
+      assignments: workers.map((worker) => fallbackAssignment(worker, task, workers)),
+      integrationCriteria: ["Kullanıcı hedefini karşılama", "Teknik doğruluk", "Güvenlik", "Test edilebilirlik", "Tutarlı kullanıcı deneyimi"],
+      fallback: true
     };
   }
 
@@ -287,18 +346,26 @@ Her etkin çalışana tam bir görev ver. Görevler çakışmasın, birbirini ta
     const fallback = fallbackPlan(task, team);
     const parsed = extractJson(text);
     if (!parsed || !Array.isArray(parsed.assignments)) return fallback;
-    const workerIds = new Set(workersOf(team).map((worker) => worker.id));
+    const workers = workersOf(team);
+    const workerIds = new Set(workers.map((worker) => worker.id));
+    const byName = new Map(workers.map((worker) => [String(worker.name).toLocaleLowerCase("tr-TR"), worker.id]));
     const byId = new Map();
     for (const item of parsed.assignments) {
-      const workerId = String(item?.workerId || "");
-      if (!workerIds.has(workerId) || byId.has(workerId)) continue;
+      let workerId = String(item?.workerId || item?.worker || item?.id || "").trim();
+      // Models sometimes answer with the display name instead of the id.
+      if (!workerIds.has(workerId)) workerId = byName.get(workerId.toLocaleLowerCase("tr-TR")) || "";
+      if (!workerId || byId.has(workerId)) continue;
+      const taskText = String(item?.task || "").trim().slice(0, 6000);
+      if (!taskText) continue;
       byId.set(workerId, {
         workerId,
-        task: String(item?.task || "").trim().slice(0, 6000),
+        task: taskText,
         acceptance: String(item?.acceptance || "").trim().slice(0, 3000),
+        ownedPaths: Array.isArray(item?.ownedPaths) ? item.ownedPaths.map(String).map((value) => value.trim()).filter(Boolean).slice(0, 24) : [],
         dependencies: Array.isArray(item?.dependencies) ? item.dependencies.map(String).slice(0, 8) : []
       });
     }
+    if (!byId.size) return fallback;
     for (const item of fallback.assignments) if (!byId.has(item.workerId)) byId.set(item.workerId, item);
     return {
       summary: String(parsed.summary || fallback.summary).trim().slice(0, 2000),
@@ -309,63 +376,110 @@ Her etkin çalışana tam bir görev ver. Görevler çakışmasın, birbirini ta
     };
   }
 
-  function buildWorkerPrompt({ task, worker, assignment, managerName, workspacePath }) {
+  function buildWorkerPrompt({ task, worker, assignment, managerName, workspacePath, teammates = [] }) {
     const role = roleDefinition(worker.role);
-    const readOnly = ["security", "researcher", "reviewer"].includes(worker.role);
-    return `[TaxCLI AI OFİSİ — PARALEL ÇALIŞAN]
-Sen ${worker.name} adlı ${role.label} çalışanısın. Yönetici: ${managerName || "Ofis yöneticisi"}.
+    const readOnly = isReadOnlyRole(worker.role);
+    const owned = assignment?.ownedPaths?.length ? assignment.ownedPaths.join(", ") : "";
+    const others = teammates.filter((item) => item.workerId !== worker.id).map((item) => `- ${item.name}: ${String(item.task || "").slice(0, 240)}${item.ownedPaths?.length ? ` (dosyalar: ${item.ownedPaths.join(", ")})` : ""}`).join("\n");
+    return `[TaxCLI AI OFİSİ — ÇALIŞAN GÖREVİ]
+Sen ${worker.name} adlı ${role.label} çalışanısın. Yöneticin: ${managerName || "Ofis yöneticisi"}.
 ${worker.instructions || role.defaultInstructions}
 
-ANA HEDEF:
-${String(task || "").trim()}
-
-SANA VERİLEN İŞ:
+SENİN GÖREVİN (yalnızca bunu yap):
 ${assignment?.task || role.defaultInstructions}
 
 KABUL ÖLÇÜTLERİ:
 ${assignment?.acceptance || "Somut, doğrulanmış ve uygulanabilir bir çıktı üret."}
+${owned ? `\nDEĞİŞTİREBİLECEĞİN DOSYALAR: ${owned}\nBu listenin dışındaki dosyalara yalnızca zorunluysa ve raporunda gerekçesiyle belirterek dokun.\n` : ""}
+DİĞER ÇALIŞANLARIN İŞLERİ (bunları yapma, üzerine yazma):
+${others || "- Yok"}
 
-BAĞIMLILIKLAR / ENTEGRASYON:
-${assignment?.dependencies?.length ? assignment.dependencies.join(", ") : "Bağımsız çalış; dış sözleşmeleri raporunda açıkça belirt."}
+BAĞLAM — kullanıcının ana hedefi (tamamını sen uygulamayacaksın, yalnızca kendi payını):
+${String(task || "").trim()}
 
-ÇALIŞMA ALANI:
-${workspacePath || "İzole proje kopyası"}
+Çalışma alanı: ${workspacePath || "İzole proje kopyası"}
 
 Kurallar:
-- Diğer çalışanlar aynı anda ayrı kopyalarda çalışıyor; onların dosyalarına güvenme.
-- ${readOnly ? "Projeyi değiştirme; inceleme, bulgu ve öneri üret." : "Kapsamındaki değişiklikleri bu izole kopyada uygula ve doğrula."}
-- Sonunda yaptıklarını, doğrulamayı, riskleri ve yöneticinin ana projeye taşıması gerekenleri açıkça yaz.
-- Görsel üretim aracı yoksa bunu saklama; uygulanabilir görsel brief, SVG/CSS veya asset spesifikasyonu üret.`;
+- Kullanıcıya soru sorma ve onay bekleme; belirsizlikte makul varsayım yap ve raporda belirt.
+- ${readOnly ? "Dosya değiştirme; yalnızca incele, gerekirse güvenli okuma komutları çalıştır ve bulgu üret." : "Değişiklikleri bu izole kopyada uygula, mümkünse ilgili test/derleme kontrolünü çalıştır."}
+- Görevin dışındaki yeniden düzenlemeleri, biçimlendirme değişikliklerini ve bağımlılık güncellemelerini yapma.
+- Görsel üretim aracı yoksa bunu saklama; SVG/CSS veya uygulanabilir asset spesifikasyonu üret.
+
+Son yanıtını şu başlıklarla, kısa tut:
+## Yapılanlar
+## Değişen dosyalar
+## Doğrulama
+## Riskler ve yöneticiye notlar`;
   }
 
-  function buildSynthesisPrompt({ task, manager, plan, results }) {
-    const resultText = results.map((result, index) => `## ${index + 1}. ${result.worker.name} — ${roleDefinition(result.worker.role).label}
-Motor: ${result.worker.engineId}${result.worker.model ? ` / ${result.worker.model}` : ""}
-İzole çalışma alanı: ${result.workspacePath || "—"}
+  function summarizeMerge(merge, workerName) {
+    if (!merge) return "";
+    const lines = [];
+    if (merge.applied?.length) {
+      lines.push("TaxCLI'nin ana projeye ZATEN UYGULADIĞI değişiklikler (bunları yeniden yazma):");
+      merge.applied.slice(0, 80).forEach((item) => lines.push(`- [${workerName(item.workerId)}] ${item.kind}: ${item.path}`));
+      if (merge.applied.length > 80) lines.push(`- … ${merge.applied.length - 80} dosya daha`);
+    }
+    if (merge.pending?.length) {
+      lines.push("Salt okunur modda olduğu için ANA PROJEYE UYGULANMAMIŞ değişiklikler:");
+      merge.pending.slice(0, 80).forEach((item) => lines.push(`- [${workerName(item.workerId)}] ${item.kind}: ${item.path}`));
+    }
+    if (merge.failed?.length) {
+      lines.push("Uygulanamayan değişiklikler:");
+      merge.failed.slice(0, 30).forEach((item) => lines.push(`- [${workerName(item.workerId)}] ${item.path}: ${item.error}`));
+    }
+    if (merge.conflicts?.length) {
+      lines.push("ÇAKIŞMALAR (senin birleştirmen gerekiyor):");
+      merge.conflicts.slice(0, 30).forEach((item) => lines.push(`- ${item.path} — ${item.reason === "source-changed" ? "ana proje bu sırada değişti" : `birden fazla çalışan değiştirdi: ${item.workers.map(workerName).join(", ")}`}`));
+      if (merge.conflictDiffs?.length) {
+        lines.push("", "Çakışan dosyalarda çalışanların ana projeye göre farkları:");
+        merge.conflictDiffs.forEach((item) => lines.push(`### ${item.path} — ${workerName(item.workerId)}`, "```diff", String(item.diff || "").trimEnd(), "```"));
+      }
+    }
+    if (!lines.length) lines.push("Çalışanlar dosya değişikliği bırakmadı.");
+    return lines.join("\n");
+  }
+
+  function buildSynthesisPrompt({ task, manager, plan, results, merge = null, budget = 60000 }) {
+    const workerName = (id) => results.find((result) => result.worker.id === id)?.worker.name || id;
+    const mergeText = summarizeMerge(merge, workerName);
+    // Keep the whole brief inside a predictable size; reports share what is left.
+    const fixed = 4000 + mergeText.length + String(plan?.summary || "").length;
+    const perWorker = Math.max(1200, Math.min(12000, Math.floor((budget - fixed) / Math.max(1, results.length))));
+    const resultText = results.map((result, index) => {
+      const answer = String(result.answer || "Yanıt yok").trim();
+      const clipped = answer.length > perWorker ? `${answer.slice(0, perWorker)}\n… (rapor kısaltıldı)` : answer;
+      return `## ${index + 1}. ${result.worker.name} — ${roleDefinition(result.worker.role).label}
 Durum: ${result.error ? `Hata: ${result.error}` : "Tamamlandı"}
-Rapor:
-${String(result.answer || "Yanıt yok").slice(0, 18000)}`).join("\n\n");
+${clipped}`;
+    }).join("\n\n");
+    const applyMode = merge?.applied?.length || merge?.conflicts?.length;
     return `[TaxCLI AI OFİSİ — YÖNETİCİ ENTEGRASYONU]
-Sen ${manager?.name || "ofis yöneticisi"} adlı yönetici ajansın. Çalışanlar görevlerini paralel ve izole kopyalarda tamamladı.
+Sen ${manager?.name || "ofis yöneticisi"} adlı yöneticisin. Çalışanlar görevlerini izole kopyalarda tamamladı; şimdi sonucu ana projede tamamlayacaksın.
+Kullanıcıya soru sorma veya onay bekleme.
 
 KULLANICI HEDEFİ:
 ${String(task || "").trim()}
 
 YÖNETİM PLANI:
 ${String(plan?.summary || "").slice(0, 3000)}
+${(plan?.assignments || []).map((item) => `- ${workerName(item.workerId)}: ${String(item.task || "").slice(0, 300)}`).join("\n")}
 
 ENTEGRASYON ÖLÇÜTLERİ:
 ${(plan?.integrationCriteria || []).map((item) => `- ${item}`).join("\n")}
 
-ÇALIŞAN ÇIKTILARI:
+DOSYA DEĞİŞİKLİKLERİ (TaxCLI tarafından hesaplandı):
+${mergeText}
+
+ÇALIŞAN RAPORLARI:
 ${resultText}
 
 Görevin:
-1. Çıktıları eleştir, çelişkileri ve tekrarları ayıkla.
-2. İzole çalışma alanlarındaki dosyaları gerektiğinde incele.
-3. Kullanıcının istediği uygulama işi varsa en iyi değişiklikleri ANA PROJEYE uygula; körlemesine klasör kopyalama yapma.
-4. Ana projede testleri/denetimleri çalıştır.
-5. Son yanıtta birleşik sonucu, hangi çalışanlardan ne kullandığını, doğrulamayı ve kalan riskleri açıkla.
+1. ${applyMode ? "Uygulanmış değişiklikleri ana projede incele; birbirleriyle uyumlu olduklarını doğrula (importlar, API sözleşmeleri, isimler)." : "Raporları değerlendir ve gerekiyorsa ana projede uygulanması gereken işi tamamla."}
+2. Çakışma varsa yukarıdaki farkları kullanarak ilgili dosyaları ana projede elle birleştir. İzole klasörlere erişmeye çalışma; ihtiyacın olan farklar burada.
+3. Eksik kalan entegrasyon işini tamamla; çalışanların bitmiş işini baştan yazma.
+4. Ana projede ilgili test/derleme kontrollerini çalıştır ve sorunları düzelt.
+5. Son yanıtta: birleşik sonuç, hangi çalışandan ne kullanıldığı, doğrulama sonuçları ve kalan riskler.
 
 ${manager?.instructions || roleDefinition("manager").defaultInstructions}`;
   }
@@ -384,6 +498,9 @@ ${manager?.instructions || roleDefinition("manager").defaultInstructions}`;
     parsePlan,
     fallbackPlan,
     buildWorkerPrompt,
-    buildSynthesisPrompt
+    buildSynthesisPrompt,
+    extractJson,
+    isReadOnlyRole,
+    summarizeMerge
   });
 });

@@ -1,5 +1,24 @@
 (function initMcpMarketplace(globalObject) {
+  // Official vendor-hosted MCP servers reached through a pinned mcp-remote bridge,
+  // which performs the OAuth login in the browser and caches tokens in ~/.mcp-auth.
+  // The same stdio definition then works for Codex, Claude Code, Gemini, OpenCode and Cursor.
+  const MCP_REMOTE = "mcp-remote@0.16.7";
+  const remote = (id, name, publisher, url, description, permissions, risk = "medium", extraArgs = [], extra = {}) => Object.freeze({
+    id, name, publisher, version: "resmî uzak sunucu", verified: true, description, risk, permissions,
+    remote: Object.freeze({ url, ...extra }),
+    server: { command: "npx", args: ["-y", MCP_REMOTE, url, ...extraArgs] }
+  });
   const catalog = Object.freeze([
+    remote("figma", "Figma", "Figma", "https://mcp.figma.com/mcp", "Tasarım dosyalarını, bileşenleri, değişkenleri ve Dev Mode bağlamını ajanlara verir.", ["Figma hesabı (OAuth)", "Tasarım dosyalarını okuma"]),
+    remote("notion", "Notion", "Notion", "https://mcp.notion.com/mcp", "Erişebildiğin Notion sayfalarını ve veritabanlarını arar, okur ve günceller.", ["Notion çalışma alanı (OAuth)", "Sayfa okuma ve yazma"]),
+    remote("slack", "Slack", "Slack", "https://mcp.slack.com/mcp", "Kanalları ve mesajları arar, okur ve senin adına mesaj gönderebilir.", ["Slack çalışma alanı (OAuth)", "Mesaj okuma ve gönderme"], "high", ["3334", "--static-oauth-client-info", "@${taxcliData}/mcp-oauth/slack.json"], { staticClient: true, callbackUrl: "http://localhost:3334/oauth/callback" }),
+    remote("supabase", "Supabase", "Supabase", "https://mcp.supabase.com/mcp", "Projeleri, tabloları, migration ve logları yönetir; SQL çalıştırabilir.", ["Supabase hesabı (OAuth)", "Veritabanı okuma ve yazma"], "high"),
+    remote("vercel", "Vercel", "Vercel", "https://mcp.vercel.com", "Projeleri, dağıtımları ve build loglarını inceler; dokümantasyonda arama yapar.", ["Vercel hesabı (OAuth)", "Proje ve dağıtım bilgisi"]),
+    remote("linear", "Linear", "Linear", "https://mcp.linear.app/mcp", "Issue, proje ve döngüleri arar; issue oluşturur ve günceller.", ["Linear çalışma alanı (OAuth)", "Issue okuma ve yazma"]),
+    remote("sentry", "Sentry", "Sentry", "https://mcp.sentry.dev/mcp", "Hataları, olayları ve performans sorunlarını inceler; kök nedeni bulmaya yardım eder.", ["Sentry organizasyonu (OAuth)", "Hata ve olay verisi okuma"]),
+    remote("neon", "Neon", "Neon", "https://mcp.neon.tech/mcp", "Postgres projelerini, dalları ve şemaları yönetir; SQL çalıştırabilir.", ["Neon hesabı (OAuth)", "Veritabanı okuma ve yazma"], "high"),
+    remote("huggingface", "Hugging Face", "Hugging Face", "https://huggingface.co/mcp", "Modelleri, veri kümelerini, Space’leri ve makaleleri arar.", ["Hugging Face hesabı (OAuth)", "Hub içeriğini okuma"], "low"),
+    remote("stripe", "Stripe", "Stripe", "https://mcp.stripe.com", "Müşteri, ödeme ve abonelik verilerini sorgular; Stripe dokümantasyonunda arar.", ["Stripe hesabı (OAuth)", "Ödeme verisi okuma ve yazma"], "high"),
     Object.freeze({
       id: "memory",
       name: "MCP Memory",

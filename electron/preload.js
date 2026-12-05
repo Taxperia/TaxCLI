@@ -14,9 +14,19 @@ contextBridge.exposeInMainWorld("agentHub", {
   listModels: (engineId) => ipcRenderer.invoke("models:list", engineId),
   getProviderUsage: () => ipcRenderer.invoke("usage:providers"),
   getPluginStatus: () => ipcRenderer.invoke("plugins:status"),
+  getRemotePluginInfo: (id) => ipcRenderer.invoke("plugins:remote-info", id),
+  loginRemotePlugin: (id) => ipcRenderer.invoke("plugins:remote-login", id),
+  disconnectRemotePlugin: (id) => ipcRenderer.invoke("plugins:remote-disconnect", id),
+  saveSlackClient: (payload) => ipcRenderer.invoke("plugins:slack-client", payload),
   loginPlugin: (pluginId) => ipcRenderer.invoke("plugin:login", pluginId),
   getCloudflareSummary: () => ipcRenderer.invoke("cloudflare:summary"),
   installEngine: (engineId) => ipcRenderer.invoke("engine:install", engineId),
+  getEngineRuntime: () => ipcRenderer.invoke("engine-runtime:status"),
+  getComputerControl: () => ipcRenderer.invoke("computer:status"),
+  updateComputerControl: (payload) => ipcRenderer.invoke("computer:update", payload || {}),
+  stopComputerControl: () => ipcRenderer.invoke("computer:stop"),
+  installMissingEngines: (payload) => ipcRenderer.invoke("engine-runtime:install-missing", payload || {}),
+  removeManagedEngine: (engineId) => ipcRenderer.invoke("engine-runtime:remove", engineId),
   loginEngine: (engineId) => ipcRenderer.invoke("engine:login", engineId),
   listChatGptAccounts: () => ipcRenderer.invoke("chatgpt-accounts:list"),
   loginChatGptAccount: async (payload) => {
@@ -37,12 +47,16 @@ contextBridge.exposeInMainWorld("agentHub", {
   materializeParallelWorkspace: (payload) => ipcRenderer.invoke("parallel:materialize", payload),
   cleanupParallelWorkspace: (payload) => ipcRenderer.invoke("parallel:cleanup", payload),
   prepareOfficeWorkspaces: (payload) => ipcRenderer.invoke("office:prepare", payload),
+  mergeOfficeResults: (payload) => ipcRenderer.invoke("office:merge", payload),
   startAgent: (payload) => ipcRenderer.invoke("agent:start", payload),
   stopAgent: (runId) => ipcRenderer.invoke("agent:stop", runId),
   respondToApproval: (payload) => ipcRenderer.invoke("agent:approval", payload),
   minimizeWindow: () => ipcRenderer.invoke("window:minimize"),
   maximizeWindow: () => ipcRenderer.invoke("window:maximize"),
   closeWindow: () => ipcRenderer.invoke("window:close"),
+  quitApp: () => ipcRenderer.invoke("app:quit"),
+  listEditors: () => ipcRenderer.invoke("project:editors"),
+  openProjectIn: (payload) => ipcRenderer.invoke("project:open-in", payload),
   configureApp: (payload) => ipcRenderer.invoke("settings:apply", payload),
   listSnapshots: (projectPath) => ipcRenderer.invoke("snapshots:list", projectPath),
   createSnapshot: (payload) => ipcRenderer.invoke("snapshots:create", payload),
@@ -110,5 +124,17 @@ contextBridge.exposeInMainWorld("agentHub", {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("update:event", listener);
     return () => ipcRenderer.removeListener("update:event", listener);
+  },
+  onComputerStatus: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("computer:status", listener);
+    return () => ipcRenderer.removeListener("computer:status", listener);
+  },
+  checkEngineUpdates: () => ipcRenderer.invoke("engine-runtime:check-updates"),
+  setGlobalEngineAutoUpdate: (enabled) => ipcRenderer.invoke("engine-global:set-auto", Boolean(enabled)),
+  onEngineRuntimeProgress: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("engine-runtime:progress", listener);
+    return () => ipcRenderer.removeListener("engine-runtime:progress", listener);
   }
 });

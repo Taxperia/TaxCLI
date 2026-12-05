@@ -32,10 +32,18 @@ function isSensitiveRelativePath(relativePath) {
 }
 
 async function validateProjectRoot(projectPath) {
-  const root = path.resolve(String(projectPath || ""));
+  // Empty input would otherwise resolve to the process cwd; report it as "no project" instead.
+  if (typeof projectPath !== "string" || !projectPath.trim()) {
+    const error = new Error("Önce bir proje klasörü seçin.");
+    error.code = "PROJECT_NOT_SELECTED";
+    throw error;
+  }
+  const root = path.resolve(projectPath);
   const info = await fs.lstat(root).catch(() => null);
-  if (!projectPath || !path.isAbsolute(root) || !info?.isDirectory() || info.isSymbolicLink()) {
-    throw new Error("Geçerli ve gerçek bir proje klasörü seçin.");
+  if (!path.isAbsolute(projectPath) || !info?.isDirectory() || info.isSymbolicLink()) {
+    const error = new Error(`Proje klasörüne erişilemiyor veya gerçek bir klasör değil: ${root}`);
+    error.code = "PROJECT_INVALID";
+    throw error;
   }
   return root;
 }

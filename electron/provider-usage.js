@@ -90,8 +90,48 @@ function normalizeCursorUsage({ installed = false, statusOutput = "", aboutOutpu
   };
 }
 
+const CLAUDE_PLAN_LABELS = { pro: "Claude Pro", max: "Claude Max", team: "Claude Team", enterprise: "Claude Enterprise", free: "Claude Free" };
+const CLAUDE_WINDOWS = [
+  ["five_hour", "Oturum (5 saatlik)", 300],
+  ["seven_day", "Haftalık · tüm modeller", 10080],
+  ["seven_day_opus", "Haftalık · Opus", 10080],
+  ["seven_day_sonnet", "Haftalık · Sonnet", 10080]
+];
+
+// credentials: parsed ~/.claude/.credentials.json; usage: the OAuth usage response (or null).
+function normalizeClaudeUsage({ installed = false, credentials = null, usage = null, error = "" } = {}) {
+  const oauth = credentials?.claudeAiOauth || null;
+  const subscription = String(oauth?.subscriptionType || "").toLowerCase();
+  const windows = CLAUDE_WINDOWS.map(([key, name, minutes]) => {
+    const entry = usage?.[key];
+    const used = clampPercent(entry?.utilization);
+    if (!entry || used === null) return null;
+    const resetsAt = entry.resets_at ? Math.round(new Date(entry.resets_at).getTime() / 1000) : null;
+    return { id: key, name, usedPercent: used, remainingPercent: Math.max(0, 100 - used), windowDurationMins: minutes, resetsAt: Number.isFinite(resetsAt) ? resetsAt : null };
+  }).filter(Boolean);
+  const extra = usage?.extra_usage && typeof usage.extra_usage === "object" ? {
+    enabled: Boolean(usage.extra_usage.is_enabled),
+    usedCredits: Number.isFinite(Number(usage.extra_usage.used_credits)) ? Number(usage.extra_usage.used_credits) : null,
+    monthlyLimit: Number.isFinite(Number(usage.extra_usage.monthly_limit)) ? Number(usage.extra_usage.monthly_limit) : null
+  } : null;
+  return {
+    available: windows.length > 0,
+    installed: Boolean(installed),
+    authenticated: Boolean(oauth?.accessToken),
+    planType: CLAUDE_PLAN_LABELS[subscription] || (subscription ? `Claude ${subscription}` : null),
+    rateLimitTier: oauth?.rateLimitTier || null,
+    windows,
+    extra,
+    dashboardUrl: "https://claude.ai/settings/usage",
+    message: windows.length ? "" : error || (oauth?.accessToken
+      ? "Claude limit bilgisi alınamadı. Claude Code oturumunu yenileyip tekrar deneyin."
+      : installed ? "Claude Code’a Claude hesabınla giriş yapılmamış (API anahtarı kullanımı limit göstermez)." : "Claude Code CLI bulunamadı.")
+  };
+}
+
 module.exports = {
   clampPercent,
+  normalizeClaudeUsage,
   normalizeCodexUsage,
   normalizeCursorUsage,
   normalizeWindow,

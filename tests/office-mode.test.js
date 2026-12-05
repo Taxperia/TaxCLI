@@ -68,7 +68,8 @@ test("worker and synthesis prompts carry the office contract", () => {
     managerName: "Ada",
     workspacePath: "C:/variant/security"
   });
-  assert.match(workerPrompt, /Projeyi değiştirme/);
+  assert.match(workerPrompt, /Dosya değiştirme; yalnızca incele/);
+  assert.match(workerPrompt, /soru sorma ve onay bekleme/);
   assert.match(workerPrompt, /Kimlik doğrulamayı incele/);
 
   const synthesis = office.buildSynthesisPrompt({
@@ -77,15 +78,68 @@ test("worker and synthesis prompts carry the office contract", () => {
     plan: { summary: "Plan", integrationCriteria: ["Güvenlik"] },
     results: [{ worker, workspacePath: "C:/variant/security", answer: "Bulgu", error: "" }]
   });
-  assert.match(synthesis, /ANA PROJEYE uygula/);
+  assert.match(synthesis, /ana projede/i);
+  assert.match(synthesis, /Kullanıcıya soru sorma/);
   assert.match(synthesis, /Bulgu/);
 });
 
 test("planning prompt requires non-overlapping frontend and backend work", () => {
   const prompt = office.buildPlanningPrompt("Bir web sitesi geliştir", office.defaultTeam);
-  assert.match(prompt, /frontend\/UI ile backend\/API-veri-auth/i);
-  assert.match(prompt, /Aynı dosyayı iki çalışana değiştirtme/i);
-  assert.match(prompt, /endpoint, veri şekli, hata biçimi/i);
+  assert.match(prompt, /frontend ile backend'e ayrı ver/i);
+  assert.match(prompt, /Aynı dosyayı iki çalışana verme/i);
+  assert.match(prompt, /endpoint, veri şekli ve hata biçimini/i);
+  assert.match(prompt, /kullanıcıya soru sorma veya onay bekleme YOK/);
+  assert.match(prompt, /"frontend", "backend"/);
+});
+
+test("manager plans are recovered from prose, names and nested braces", () => {
+  const team = office.normalizeTeam(office.defaultTeam.slice(0, 3));
+  const answer = `İşte planım {kısa not}:
+{"summary":"API önce","assignments":[{"workerId":"Deniz","task":"POST /api/items ekle {id, name}","acceptance":"201 döner","ownedPaths":["server/"]},{"workerId":"frontend","task":"Liste ekranı","ownedPaths":["web/"]}]}
+Onay verirsen başlarım.`;
+  const plan = office.parsePlan(answer, "Liste uygulaması", team);
+  assert.equal(plan.fallback, undefined);
+  assert.equal(plan.assignments.find((item) => item.workerId === "backend").task, "POST /api/items ekle {id, name}");
+  assert.deepEqual(plan.assignments.find((item) => item.workerId === "frontend").ownedPaths, ["web/"]);
+});
+
+test("unreadable plans fall back to non-overlapping role slices", () => {
+  const team = office.normalizeTeam(office.defaultTeam);
+  const plan = office.parsePlan("Önce birkaç soru sormam gerekiyor: hangi dil?", "Bir web sitesi geliştir", team);
+  assert.equal(plan.fallback, true);
+  const tasks = plan.assignments.map((item) => item.task);
+  assert.equal(new Set(tasks).size, tasks.length, "every worker gets a distinct slice");
+  assert.match(plan.assignments.find((item) => item.workerId === "frontend").task, /yalnızca arayüz/);
+  assert.match(plan.assignments.find((item) => item.workerId === "backend").task, /yalnızca sunucu/);
+  assert.match(plan.assignments.find((item) => item.workerId === "security").task, /Kod yazmadan/);
+});
+
+test("worker prompts list teammates and synthesis reports TaxCLI's merge", () => {
+  const team = office.normalizeTeam(office.defaultTeam);
+  const frontend = team.find((member) => member.role === "frontend");
+  const backend = team.find((member) => member.role === "backend");
+  const prompt = office.buildWorkerPrompt({
+    task: "Uygulama", worker: frontend,
+    assignment: { task: "Ekranı yap", acceptance: "Çalışsın", ownedPaths: ["web/"] },
+    managerName: "Ada", workspacePath: "C:/w/frontend",
+    teammates: [{ workerId: "backend", name: "Deniz", task: "API yaz", ownedPaths: ["server/"] }]
+  });
+  assert.match(prompt, /DEĞİŞTİREBİLECEĞİN DOSYALAR: web\//);
+  assert.match(prompt, /Deniz: API yaz \(dosyalar: server\/\)/);
+  const synthesis = office.buildSynthesisPrompt({
+    task: "Uygulama", manager: office.managerOf(team), plan: { summary: "Plan", integrationCriteria: [] },
+    results: [{ worker: frontend, answer: "x".repeat(50000) }, { worker: backend, answer: "API tamam" }],
+    merge: {
+      applied: [{ workerId: "backend", kind: "added", path: "server/api.js" }],
+      conflicts: [{ path: "package.json", workers: ["frontend", "backend"], reason: "multiple-workers" }],
+      conflictDiffs: [{ path: "package.json", workerId: "frontend", diff: "+\"web\": true" }]
+    },
+    budget: 20000
+  });
+  assert.match(synthesis, /ZATEN UYGULADIĞI[\s\S]*\[Deniz\] added: server\/api\.js/);
+  assert.match(synthesis, /package\.json — birden fazla çalışan değiştirdi: Mert, Deniz/);
+  assert.match(synthesis, /```diff\n\+"web": true\n```/);
+  assert.ok(synthesis.length < 26000, "worker reports are clipped to the budget");
 });
 
 test("office worker UI coalesces rapid toggles and throttles streamed markdown", () => {

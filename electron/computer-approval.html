@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:" />
+    <title>TaxCLI · Bilgisayar kontrolü onayı</title>
+    <link rel="stylesheet" href="computer-approval.css" />
+  </head>
+  <body>
+    <main class="card" role="alertdialog" aria-labelledby="title" aria-describedby="summary">
+      <header>
+        <span class="icon" aria-hidden="true">⌨</span>
+        <div>
+          <p class="eyebrow">TaxCLI · BİLGİSAYAR KONTROLÜ</p>
+          <h1 id="title">Ajan bir eylem yapmak istiyor</h1>
+        </div>
+        <span class="timer" id="timer" aria-live="polite">60</span>
+      </header>
+      <p class="summary" id="summary">…</p>
+      <p class="target" id="target"></p>
+      <footer>
+        <button type="button" id="stop" class="ghost" title="Tüm bilgisayar kontrolünü durdur (Ctrl+Alt+Esc)">Hepsini durdur</button>
+        <span class="spacer"></span>
+        <button type="button" id="deny" class="ghost">Reddet</button>
+        <button type="button" id="allow" class="primary">İzin ver</button>
+      </footer>
+    </main>
+    <script src="computer-approval.js"></script>
+  </body>
+</html>

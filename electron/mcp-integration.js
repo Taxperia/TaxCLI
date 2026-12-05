@@ -16,14 +16,14 @@ function managedName(id) {
   return `${MANAGED_PREFIX}${clean}`;
 }
 
-function expandServer(server, workspace) {
+function expandServer(server, workspace, dataRoot = "") {
   return {
     command: String(server.command || ""),
-    args: (Array.isArray(server.args) ? server.args : []).map((arg) => String(arg).replaceAll("${workspace}", workspace))
+    args: (Array.isArray(server.args) ? server.args : []).map((arg) => String(arg).replaceAll("${workspace}", workspace).replaceAll("${taxcliData}", dataRoot))
   };
 }
 
-function normalizeManagedConfig(value, workspace) {
+function normalizeManagedConfig(value, workspace, dataRoot = "") {
   const parsed = marketplace.parseConfig(value);
   const catalogById = new Map(marketplace.catalog.map((item) => [item.id, item]));
   const servers = {};
@@ -34,7 +34,8 @@ function normalizeManagedConfig(value, workspace) {
     if (requested.command !== item.server.command || JSON.stringify(requested.args || []) !== JSON.stringify(item.server.args || [])) {
       throw new Error(`MCP kataloğu değiştirilmiş görünüyor: ${id}`);
     }
-    servers[managedName(id)] = expandServer(item.server, workspace);
+    if (JSON.stringify(item.server.args || []).includes("${taxcliData}") && !dataRoot) throw new Error(`${item.name} için TaxCLI veri klasörü gerekli.`);
+    servers[managedName(id)] = expandServer(item.server, workspace, dataRoot);
   }
   return servers;
 }
@@ -68,8 +69,9 @@ function removeManagedEntries(source = {}) {
 }
 
 class McpIntegrationManager {
-  constructor({ onAudit = null } = {}) {
+  constructor({ onAudit = null, dataRoot = "" } = {}) {
     this.onAudit = onAudit;
+    this.dataRoot = dataRoot;
   }
 
   async validateProject(projectPath) {
@@ -81,7 +83,7 @@ class McpIntegrationManager {
 
   async apply(projectPath, configValue) {
     const root = await this.validateProject(projectPath);
-    const servers = normalizeManagedConfig(configValue, root);
+    const servers = normalizeManagedConfig(configValue, root, this.dataRoot);
     const names = Object.keys(servers);
 
     const geminiPath = path.join(root, ".gemini", "settings.json");
@@ -116,7 +118,7 @@ class McpIntegrationManager {
 
   runtime(projectPath, configValue) {
     const root = path.resolve(String(projectPath || ""));
-    const servers = normalizeManagedConfig(configValue, root);
+    const servers = normalizeManagedConfig(configValue, root, this.dataRoot);
     const codexArgs = [];
     const opencodeMcp = {};
     const permission = {};

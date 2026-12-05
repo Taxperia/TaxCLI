@@ -3,6 +3,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const crypto = require("node:crypto");
 const { resolveAgent } = require("../../src/agent-profiles");
+const { resolveAutoApproval } = require("../../electron/approval-auto");
 const { findSensitivePaths } = require("../../electron/workspace-services");
 const { redactSensitive, securityPromptDirectives } = require("../../electron/security-center");
 
@@ -14,7 +15,7 @@ async function agentStartHarness(workbench, mobileBridge = null) {
   const end = source.indexOf('ipcMain.handle("agent:stop"', start);
   let handler, invocation;
   const context = vm.createContext({
-    fs, path, crypto, workbench, mobileBridge, resolveAgent, findSensitivePaths, redactSensitive, securityPromptDirectives,
+    fs, path, crypto, workbench, mobileBridge, resolveAgent, resolveAutoApproval, findSensitivePaths, redactSensitive, securityPromptDirectives,
     ipcMain: { handle: (_channel, value) => { handler = value; } },
     ENGINE_COMMANDS: { codex: { command: "codex" } }, activeRuns: new Map(), parallelBatches: new Map(),
     createSecurityCenter: () => ({ workspaceStatus: async () => ({ trusted: true }), audit: async () => {} }),
@@ -24,7 +25,12 @@ async function agentStartHarness(workbench, mobileBridge = null) {
     sanitizeHistoryForPrompt: (value) => Array.isArray(value) ? value : [], readChatHistory: async () => [],
     buildImagePromptSuffix: () => "", buildPromptWithHistory: (prompt) => prompt,
     readProviderKeys: async () => ({}), enrichedEnv: () => ({}), withProviderEnv: () => ({}),
-    startCodexAppServerRun: async (value) => { invocation = value; }, emitAgentEvent() {}
+    startCodexAppServerRun: async (value) => { invocation = value; }, emitAgentEvent() {},
+    COMPUTER_CONTROL_ENGINES: new Set(["codex", "claude", "opencode", "nvidia"]),
+    computerControl: () => ({ mcpServer: () => null }),
+    writePromptBrief: async () => { throw new Error("brief transport is not expected for codex"); },
+    removePromptBrief: () => {},
+    sanitizeSkills: () => [], syncSkillFiles: async () => [], skillDirectives: () => []
   });
   vm.runInContext(source.slice(start, end), context);
   return { start: (payload) => handler({ sender: {} }, payload), invocation: () => invocation };
