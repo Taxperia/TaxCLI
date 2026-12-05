@@ -1,8 +1,28 @@
 const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, session, Tray, Menu, globalShortcut, Notification, screen, nativeTheme, powerMonitor } = require("electron");
 const { spawn } = require("node:child_process");
 const { existsSync, mkdirSync } = require("node:fs");
-const fs = require("node:fs/promises");
 const path = require("node:path");
+
+// A renamed development EXE reports isPackaged=true even when loading a source folder.
+const IS_PACKAGED = app.isPackaged && !process.defaultApp;
+const APP_ID = IS_PACKAGED ? "com.taxperia.taxcli" : "com.taxperia.taxcli.dev";
+const APP_ICON = process.platform === "win32"
+  ? (IS_PACKAGED ? path.join(process.resourcesPath, "logo-icon.ico") : path.join(__dirname, "..", "src", "logo-icon.ico"))
+  : path.join(__dirname, "..", "src", "logo-icon.png");
+
+if (process.platform === "win32" && !IS_PACKAGED) {
+  // The branded development EXE otherwise shares the installed app's Chromium profile.
+  const devProfile = `${app.getPath("userData")}-dev`;
+  mkdirSync(devProfile, { recursive: true });
+  app.setPath("userData", devProfile);
+}
+if (!app.requestSingleInstanceLock()) {
+  // Quit immediately before Chromium opens this profile's caches.
+  app.exit(0);
+  return;
+}
+
+const fs = require("node:fs/promises");
 const crypto = require("node:crypto");
 const os = require("node:os");
 const { autoUpdater } = require("electron-updater");
@@ -634,13 +654,6 @@ async function removeMirroredOpenCodeAuth(providerId, expectedKey) {
   await fs.writeFile(file, JSON.stringify(data, null, 2), "utf8");
   return true;
 }
-
-// A renamed development EXE reports isPackaged=true even when loading a source folder.
-const IS_PACKAGED = app.isPackaged && !process.defaultApp;
-const APP_ID = IS_PACKAGED ? "com.taxperia.taxcli" : "com.taxperia.taxcli.dev";
-const APP_ICON = process.platform === "win32"
-  ? (IS_PACKAGED ? path.join(process.resourcesPath, "logo-icon.ico") : path.join(__dirname, "..", "src", "logo-icon.ico"))
-  : path.join(__dirname, "..", "src", "logo-icon.png");
 
 function showMainWindow() {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -3714,17 +3727,6 @@ ipcMain.handle("memory:generate", async (_event, payload) => {
 
   return { root, files: Object.keys(files) };
 });
-
-if (process.platform === "win32" && !IS_PACKAGED) {
-  // The branded development EXE otherwise shares the installed app's Chromium profile.
-  const devProfile = `${app.getPath("userData")}-dev`;
-  mkdirSync(devProfile, { recursive: true });
-  app.setPath("userData", devProfile);
-}
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-  return;
-}
 
 app.whenReady().then(async () => {
   if (process.platform === "win32") {
