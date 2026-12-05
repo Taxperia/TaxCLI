@@ -60,7 +60,11 @@
   "build": {
     "appId": "com.taxperia.taxcli",
     "productName": "TaxCLI",
-    "asar": true,
+    "asar": {
+      "unpack": [
+        "electron/computer-control/**"
+      ]
+    },
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,
@@ -72,21 +76,24 @@
       "grantFileProtocolExtraPrivileges": true
     },
     "compression": "maximum",
+    "electronUpdaterCompatibility": ">=6",
     "directories": {
       "output": "release"
     },
     "artifactName": "${productName}-Setup-${version}.${ext}",
-    "extraResources": [
-      {
-        "from": "src/logo-icon.ico",
-        "to": "logo-icon.ico"
-      }
-    ],
-    "files": [
-      "electron/**/*",
-      "src/**/*",
-      "package.json"
-    ],
+    "fileOptions": {
+      "extraResources": [
+        {
+          "from": "src/logo-icon.ico",
+          "to": "logo-icon.ico"
+        }
+      ],
+      "files": [
+        "electron/**/*",
+        "src/**/*",
+        "package.json"
+      ]
+    },
     "win": {
       "icon": "src/logo-icon.ico",
       "verifyUpdateCodeSignature": true,
@@ -113,9 +120,6 @@
         "repo": "TaxCLI",
         "releaseType": "release"
       }
-    ],
-    "asarUnpack": [
-      "electron/computer-control/**"
     ]
   },
   "overrides": {
