@@ -37,8 +37,8 @@
     "test": "node --test tests/*.test.js",
     "security:audit": "npm audit --audit-level=high",
     "security:sbom": "npm sbom --sbom-format cyclonedx",
-    "pack": "electron-builder --dir",
-    "dist": "electron-builder --win",
+    "pack": "node scripts/build-manual.cjs --dir",
+    "dist": "node scripts/build-manual.cjs",
     "release": "node scripts/require-signing.js && electron-builder --win"
   },
   "devDependencies": {

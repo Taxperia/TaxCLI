@@ -192,7 +192,7 @@ Installed Windows builds check the configured `Taxperia/TaxCLI` GitHub Releases 
 
 For a new release, set the package version and matching existing `vMAJOR.MINOR.PATCH` tag. The Release workflow runs on a tag push or can be started manually with that tag. Configure `WIN_CSC_LINK` and `WIN_CSC_KEY_PASSWORD` in repository Actions secrets for Windows signing. CI checks the signature and verifies `latest.yml` against the exact installer bytes, uploads all assets to a draft, then publishes the complete release. It does not overwrite an existing published version.
 
-Without signing credentials, the signed publication job is skipped. A manual installer can be built with `npm run dist -- --publish never`; label it unsigned and omit `latest.yml` from its public assets. Release notes live in `docs/releases/`.
+Without signing credentials, the signed publication job is skipped. Build a manual Windows installer with `npm run dist`. Label it unsigned when uploading it to GitHub. These builds use manual updates. Release notes live in `docs/releases/`.
 
 This provides application-level blind comparison, not a VM/container boundary against a hostile local process. Native provider CLIs still run under the user's OS account and their own permission controls. Provider event timelines likewise reflect reported tools and commands, not a complete OS-level access audit.
 

@@ -18,6 +18,10 @@ test("release metadata must match the installer that will actually be published"
   await fs.writeFile(path.join(directory, filename + ".blockmap"), "blockmap fixture");
   await save();
   assert.equal((await verifyUpdateArtifacts(directory, version)).filename, filename);
+  delete manifest.path;
+  delete manifest.sha512;
+  await save();
+  assert.equal((await verifyUpdateArtifacts(directory, version)).filename, filename);
   await assert.rejects(verifyUpdateArtifacts(directory, "1.2.4"), /version/);
   manifest.files[0].url = "../wrong-installer.exe"; await save();
   await assert.rejects(verifyUpdateArtifacts(directory, version), /exact Windows installer/);

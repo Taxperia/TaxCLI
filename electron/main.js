@@ -1,6 +1,6 @@
 const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, session, Tray, Menu, globalShortcut, Notification, screen, nativeTheme, powerMonitor } = require("electron");
 const { spawn } = require("node:child_process");
-const { mkdirSync } = require("node:fs");
+const { existsSync, mkdirSync } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const crypto = require("node:crypto");
@@ -481,6 +481,7 @@ function sendUpdateEvent(type, payload = {}) {
 
 function configureAutoUpdater() {
   if (!appUpdateService) appUpdateService = createAppUpdates({ app: { isPackaged: IS_PACKAGED, getVersion: () => app.getVersion() }, updater: autoUpdater,
+    feedConfigured: IS_PACKAGED && existsSync(path.join(process.resourcesPath, "app-update.yml")),
     emit: (event) => sendUpdateEvent(event.type, event), canInstall: () => activeRuns.size === 0 && parallelBatches.size === 0,
     // Idle: nobody has touched the computer for 10 minutes, or TaxCLI sits in the tray and input stopped 2 minutes ago.
     isIdle: () => {
@@ -2361,7 +2362,7 @@ function updateGlobalEngines({ force = false } = {}) {
       defaultNpmPrefix: process.env.APPDATA ? path.join(process.env.APPDATA, "npm") : "",
       run: (invocation, args, timeoutMs) => captureCommand(invocation, args, timeoutMs),
       latestNpmVersion: async (pkg) => {
-        const response = await fetch(`https://registry.npmjs.org/${encodeURIComponent(pkg)}/latest`, { signal: AbortSignal.timeout(15000) });
+        const response = await fetch(`https://registry.npmjs.org/${pkg.replaceAll("/", "%2F")}/latest`, { signal: AbortSignal.timeout(15000) });
         if (!response.ok) throw new Error(`npm kayıt sunucusu HTTP ${response.status}`);
         return String((await response.json())?.version || "");
       },
