@@ -28,6 +28,14 @@ contextBridge.exposeInMainWorld("agentHub", {
   installMissingEngines: (payload) => ipcRenderer.invoke("engine-runtime:install-missing", payload || {}),
   removeManagedEngine: (engineId) => ipcRenderer.invoke("engine-runtime:remove", engineId),
   loginEngine: (engineId) => ipcRenderer.invoke("engine:login", engineId),
+  cancelEngineLogin: (engineId) => ipcRenderer.invoke("engine:login-cancel", engineId),
+  logoutEngine: (engineId) => ipcRenderer.invoke("engine:logout", engineId),
+  probeModel: (payload) => ipcRenderer.invoke("engine:probe-model", payload || {}),
+  onEngineLoginEvent: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("engine:login-event", listener);
+    return () => ipcRenderer.removeListener("engine:login-event", listener);
+  },
   listChatGptAccounts: () => ipcRenderer.invoke("chatgpt-accounts:list"),
   loginChatGptAccount: async (payload) => {
     const result = await ipcRenderer.invoke("chatgpt-accounts:login", payload);
@@ -100,6 +108,8 @@ contextBridge.exposeInMainWorld("agentHub", {
   getUpdateStatus: () => ipcRenderer.invoke("app:update-status"),
   downloadUpdate: () => ipcRenderer.invoke("app:download-update"),
   installUpdate: () => ipcRenderer.invoke("app:install-update"),
+  getOnboardingState: () => ipcRenderer.invoke("onboarding:get"),
+  completeOnboarding: (version) => ipcRenderer.invoke("onboarding:set", String(version || "")),
   setSilentUpdate: (enabled) => ipcRenderer.invoke("app:set-silent-update", Boolean(enabled)),
   openExternal: (url) => ipcRenderer.invoke("shell:open-external", url),
   openPath: (targetPath) => ipcRenderer.invoke("shell:open-path", targetPath),

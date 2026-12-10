@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-10
+
+### Added
+
+- Multi-AI comparisons show live progress in a leaderboard table. Each row shows rank, status, progress, elapsed time, test results and score. The judge's winner is highlighted.
+- Ten quick-suggestion designs. Choose one in Settings → Appearance → Quick suggestions, or hide the suggestions entirely. Typing `/analiz`, `/guvenlik` or `/test-plani` alone runs the matching suggestion.
+- A setting can hide models that do not respond. When it is on, TaxCLI sends a short test message to every model at launch and lists only the models that replied. A warning explains that this uses a small amount of model limits.
+- Connected engines show a ⋯ menu with re-login, logout and connection check, instead of the sign-in buttons.
+- The setup wizard has a "Skip for now" button.
+
+### Changed
+
+- Signing in to Codex, Claude Code, Cursor and Copilot opens only a browser tab, with a progress card in TaxCLI; no terminal window appears. OpenCode and Gemini still use a terminal window, because their CLIs ask for the provider interactively.
+- When Multi-AI is selected, the model slot shows "Çoklu AI" and the number of selected models. The send button stops a running comparison, replacing the separate stop button. The stop icon is larger.
+- New application icon.
+
+### Fixed
+
+- The setup wizard no longer reappears on every launch. Completion is saved to a file, and users who already have projects skip it.
+
 ## [0.1.5] - 2026-12-05
 
 ### Added

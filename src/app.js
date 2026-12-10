@@ -62,6 +62,7 @@ let detected = [];
 let activeRun = null;
 let activeAssistant = null;
 let isRunning = false;
+let comparisonStopMode = false;
 const modelByEngine = {};
 let approvalMode = localStorage.getItem("agenthub:approval") || "ask";
 let effortLevel = localStorage.getItem("agenthub:effort") || "medium";
@@ -102,7 +103,7 @@ try { storedPluginIds = JSON.parse(localStorage.getItem("agenthub:plugins") || "
 // Only provider/CLI status checks may produce a connected badge.
 const connectedPlugins = new Set(storedPluginIds.filter((id) => ["browser", "github", "nvidia", "cloudflare"].includes(id)));
 const SEND_ICON = '<svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12 19 5l-4 14-3.2-5.8L5 12Z"/><path d="m11.8 13.2 3-3"/></svg>';
-const SEND_ICON_STOP = '<svg class="send-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2.5" fill="currentColor"/></svg>';
+const SEND_ICON_STOP = '<svg class="send-icon stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="currentColor"/></svg>';
 const availableModels = {};
 // When each engine's model list was fetched; lists older than this are re-read so new models appear.
 const availableModelsAt = {};
@@ -123,6 +124,7 @@ const defaultSettings = {
   localHistory: true,
   homepage: "https://www.google.com",
   tips: true,
+  hideSilentModels: false,
   language: "tr",
   autoUpdateClis: true,
   silentUpdate: true,
@@ -856,7 +858,8 @@ function renderContextChips() {
   if (contextFlags.browser) {
     chips.push(`<span class="context-chip" data-chip="browser"><i class="fa-solid fa-globe lead"></i>Tarayıcı<button type="button" data-remove-chip="browser" aria-label="Kaldır"><i class="fa-solid fa-xmark"></i></button></span>`);
   }
-  if (contextFlags.multiAi) {
+  updateModelButton();
+  if (false && contextFlags.multiAi) {
     chips.push(`<span class="context-chip multi-ai" data-chip="multiAi" title="Model seçimini düzenle"><i class="fa-solid fa-code-branch lead"></i>Çoklu AI · ${multiAiSelection.length}<button type="button" data-remove-chip="multiAi" aria-label="Kaldır"><i class="fa-solid fa-xmark"></i></button></span>`);
   }
   if (contextFlags.office) {
@@ -3394,10 +3397,11 @@ function labelComparisonOutput(content, variantId, label) {
 
 function setRunning(running, statusText = "") {
   isRunning = running;
-  $("#sendButton").classList.toggle("running", running);
-  $("#sendButton").innerHTML = running ? SEND_ICON_STOP : SEND_ICON;
-  $("#sendButton").setAttribute("aria-label", running ? "Durdur" : "Gönder");
-  $("#sendButton").title = running ? "Durdur" : "Gönder";
+  const showStop = running || comparisonStopMode;
+  $("#sendButton").classList.toggle("running", showStop);
+  $("#sendButton").innerHTML = showStop ? SEND_ICON_STOP : SEND_ICON;
+  $("#sendButton").setAttribute("aria-label", comparisonStopMode ? "Karşılaştırmayı durdur" : running ? "Durdur" : "Gönder");
+  $("#sendButton").title = $("#sendButton").getAttribute("aria-label");
   $("#runStatus").textContent = statusText || (running ? "Çalışıyor…" : "");
   renderProjects();
 }
@@ -4144,7 +4148,7 @@ async function loadComparisonModels(engineId) {
       ? liveModels
       : normalizeModelEntries(modelPresets[engineId] || []);
   }
-  return normalizeModelEntries(availableModels[engineId] || modelPresets[engineId] || []);
+  return normalizeModelEntries(availableModels[engineId] || modelPresets[engineId] || []).filter((model) => !isModelSilent(engineId, model.id));
 }
 
 function multiAiVariantKey(engineId, model = "") {
@@ -4918,8 +4922,7 @@ async function startMultiAiComparison({ prompt, outgoingImages = [] }) {
   const requestedVariants = multiAiSelection.map((item, index) => ({ variantId: `variant-${index + 1}`, engineId: item.engineId, model: item.model || "" }));
   multiAiPreparing = true;
   multiAiCancelled = false;
-  $("#stopMultiAi").hidden = false;
-  $("#sendButton").disabled = true;
+  setComparisonStopMode(true);
   closeModal("multiAiModal");
   parkCurrentConversation();
   const baseKey = baseProjectKey(projectPath);
@@ -5026,6 +5029,7 @@ async function startMultiAiComparison({ prompt, outgoingImages = [] }) {
           error: outcome.error || recorded?.error || (failedChecks.length ? failedChecks.map((c) => `${c.label || c.id}: ${c.output || `çıkış kodu ${c.code}`}`).join("\n").slice(0, 1200) : ""),
           endedAt: Date.now(), message: outcome.stopped ? "Çalışma durduruldu." : success ? "Sonuç kaydedildi; değişiklikleri inceleyip hedef projeye uygulayabilirsin." : `Ajan başarısız oldu (çıkış kodu ${outcome.code}).`
         });
+        comparisonProgress.scores(updatedArena.variants || []);
       } catch (error) {
         runMeta.delete(runId); projectRuns.delete(key);
         assistant.removeAttribute("data-run-id");
@@ -5048,7 +5052,10 @@ async function startMultiAiComparison({ prompt, outgoingImages = [] }) {
     await window.agentHub.workbenchRequest("arena-finish", { arenaId: arena.id, error: arenaError });
     if (!multiAiCancelled && eligibleCount) {
       comparisonProgress.phase(`Hakem çalışıyor · ${judge.engineId} · ${judge.model || "Auto"}`);
-      try { await window.TaxCliWorkbench.judgeArena(arena.id, { conversationId: meta.id }); }
+      try {
+        const judged = await window.TaxCliWorkbench.judgeArena(arena.id, { conversationId: meta.id });
+        if (judged?.variants) comparisonProgress.scores(judged.variants, judged.winner || "");
+      }
       catch (error) {
         comparisonProgress.update("judge", { status: multiAiCancelled ? "cancelled" : "failed", error: error.message, endedAt: Date.now() });
         await window.agentHub.workbenchRequest("arena-finish", { arenaId: arena.id, error: error.message });
@@ -5075,17 +5082,27 @@ async function startMultiAiComparison({ prompt, outgoingImages = [] }) {
     saveHistory(parkedConversations.get(key) || (projectKey() === key ? $("#conversation") : holder), projectPath, meta.id);
     persistConversationState(projectPath);
     multiAiPreparing = false; multiAiCurrentRun = "";
-    $("#stopMultiAi").hidden = true;
+    setComparisonStopMode(false);
     $("#runStatus").textContent = "";
-    $("#sendButton").disabled = false;
     renderConversations(); renderProjects();
   }
 }
-$("#stopMultiAi").addEventListener("click", async () => {
+// While a comparison runs, the send button shows the stop square and stops the comparison.
+function setComparisonStopMode(active) {
+  comparisonStopMode = active;
+  const button = $("#sendButton");
+  button.disabled = false;
+  button.classList.toggle("running", active || isRunning);
+  button.innerHTML = active || isRunning ? SEND_ICON_STOP : SEND_ICON;
+  button.setAttribute("aria-label", active ? "Karşılaştırmayı durdur" : isRunning ? "Durdur" : "Gönder");
+  button.title = button.getAttribute("aria-label");
+}
+async function stopComparison() {
+  if (multiAiCancelled) return;
   multiAiCancelled = true;
   if (multiAiCurrentRun) await window.agentHub.stopAgent(multiAiCurrentRun).catch(() => {});
   $("#runStatus").textContent = "Karşılaştırma durduruluyor…";
-});
+}
 
 $("#openKnowledgeTool").addEventListener("click", async () => {
   toggleMenu("toolMenu", false);
@@ -5523,6 +5540,7 @@ async function stopOfficeJob(job) {
 }
 
 async function runPrompt(options = {}) {
+  if (comparisonStopMode && !options?.queuedTaskId && !options?.mobileRequestId) return stopComparison();
   const mobileRequestId = typeof options?.mobileRequestId === "string" ? options.mobileRequestId : "";
   const queuedTaskId = typeof options?.queuedTaskId === "string" ? options.queuedTaskId : "";
   const failMobile = (message) => {
@@ -5554,7 +5572,7 @@ async function runPrompt(options = {}) {
     $("#runStatus").textContent = "Durduruluyor…";
     return;
   }
-  const typedPrompt = $("#prompt").value.trim();
+  const typedPrompt = expandSuggestionCommand($("#prompt").value.trim());
   if (!typedPrompt && !selectedImages.length) return toast("Bir görev yazın veya resim ekleyin.", "error");
   if (contextFlags.subagents) {
     if (mobileRequestId) {
@@ -6291,14 +6309,22 @@ function renderEngines() {
     const optionalApiKeyButton = engine.id === "gemini" || (engine.id === "nvidia" && !cliReady)
       ? `<button data-api-key="${engine.id}" title="${engine.id === "gemini" ? "İsteğe bağlı Gemini" : "NVIDIA"} API anahtarı">API Key</button>`
       : "";
-    return `<article class="connection">
+    // Connected engines show no sign-in buttons; account actions live in the ⋯ menu.
+    const accountMenu = authenticated ? `<div class="connection-menu-anchor">
+        <button class="connection-more" type="button" data-connection-menu="${engine.id}" aria-haspopup="menu" aria-expanded="false" aria-label="${escapeHtml(engine.name)} hesap işlemleri" title="Hesap işlemleri"><i class="fa-solid fa-ellipsis"></i></button>
+        <div class="connection-menu" role="menu" data-connection-menu-list="${engine.id}" hidden>
+          ${isApiKey ? `<button role="menuitem" type="button" data-api-key="${engine.id}"><i class="fa-solid fa-key"></i>API anahtarını değiştir</button>` : `<button role="menuitem" type="button" data-login="${engine.id}"><i class="fa-solid fa-arrow-right-to-bracket"></i>Yeniden giriş yap</button>`}
+          ${engine.id === "gemini" ? `<button role="menuitem" type="button" data-api-key="gemini"><i class="fa-solid fa-key"></i>API anahtarı</button>` : ""}
+          ${["codex", "cursor", "claude"].includes(engine.id) ? `<button role="menuitem" type="button" class="danger" data-logout="${engine.id}"><i class="fa-solid fa-arrow-right-from-bracket"></i>Oturumu kapat</button>` : ""}
+          <button role="menuitem" type="button" data-connection-diagnose="${engine.id}"><i class="fa-solid fa-stethoscope"></i>Bağlantıyı denetle</button>
+        </div>
+      </div>` : "";
+    return `<article class="connection ${authenticated ? "is-connected" : ""}">
       <span class="connection-logo">${renderEngineLogo(engine)}</span>
       <div class="connection-info"><strong>${engine.name}</strong><small>${escapeHtml(detail)}</small></div>
       <span class="connection-state ${stateClass}">${stateLabel}</span>
       <div class="connection-actions">
-        ${installButton}
-        ${loginButton}
-        ${optionalApiKeyButton}
+        ${authenticated ? accountMenu : `${installButton}${loginButton}${optionalApiKeyButton}`}
       </div>
     </article>`;
   }).join("");
@@ -6319,13 +6345,38 @@ function renderEngines() {
   }));
   $$('[data-login]').forEach((button) => button.addEventListener("click", async () => {
     const engineId = button.dataset.login;
+    closeConnectionMenus();
     try {
       if (engineId === "nvidia") return openApiKeyModal(engineId);
       const result = await window.agentHub.loginEngine(engineId);
       if (result?.apiKey) return openApiKeyModal(engineId);
+      if (result?.browser) return; // progress arrives through onEngineLoginEvent
       toast(result?.message || "Giriş penceresi açıldı.");
       setTimeout(() => detectEngines(true), 3500);
     } catch (error) { toast(error.message, "error"); }
+  }));
+  $$('[data-connection-menu]').forEach((button) => button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const list = $(`[data-connection-menu-list="${button.dataset.connectionMenu}"]`);
+    const open = list.hidden;
+    closeConnectionMenus();
+    list.hidden = !open;
+    button.setAttribute("aria-expanded", String(open));
+  }));
+  $$('[data-logout]').forEach((button) => button.addEventListener("click", async () => {
+    const engineId = button.dataset.logout;
+    const name = engines.find((item) => item.id === engineId)?.name || engineId;
+    closeConnectionMenus();
+    if (!(await askUserConfirmation({ title: `${name} oturumu kapatılsın mı?`, message: `${name} CLI’deki hesap oturumu kapatılır. Tekrar kullanmak için yeniden giriş yapman gerekir.`, confirmLabel: "Oturumu kapat", tone: "warning", eyebrow: "BAĞLANTI", icon: "fa-solid fa-arrow-right-from-bracket" }))) return;
+    try {
+      await window.agentHub.logoutEngine(engineId);
+      toast(`${name} oturumu kapatıldı.`);
+      detectEngines(true);
+    } catch (error) { toast(error.message, "error"); }
+  }));
+  $$('[data-connection-diagnose]').forEach((button) => button.addEventListener("click", () => {
+    closeConnectionMenus();
+    detectEngines(false);
   }));
   $$('[data-install-engine]').forEach((button) => button.addEventListener("click", async () => {
     const engineId = button.dataset.installEngine;
@@ -6342,6 +6393,50 @@ function renderEngines() {
   }));
   $$('[data-api-key]').forEach((button) => button.addEventListener("click", () => openApiKeyModal(button.dataset.apiKey)));
 }
+
+function closeConnectionMenus() {
+  $$("[data-connection-menu-list]").forEach((list) => { list.hidden = true; });
+  $$("[data-connection-menu]").forEach((button) => button.setAttribute("aria-expanded", "false"));
+}
+document.addEventListener("click", (event) => { if (!event.target.closest?.(".connection-menu-anchor")) closeConnectionMenus(); });
+
+// Browser sign-in progress: a small card while the provider page is open in the browser.
+function renderLoginCard(event) {
+  let card = $("#loginProgressCard");
+  if (!card) {
+    card = document.createElement("div");
+    card.id = "loginProgressCard";
+    card.className = "login-progress-card";
+    card.setAttribute("role", "status");
+    document.body.appendChild(card);
+  }
+  const engine = engines.find((item) => item.id === event.engineId);
+  const name = engine?.name || event.label || event.engineId;
+  card.dataset.engine = event.engineId;
+  card.hidden = false;
+  card.innerHTML = `<div class="login-progress-head">${engine ? renderEngineLogo(engine) : ""}<strong>${escapeHtml(name)} girişi</strong><button type="button" class="login-progress-close" data-login-cancel aria-label="Girişi iptal et"><i class="fa-solid fa-xmark"></i></button></div>
+    <p><i class="fa-solid fa-spinner fa-spin"></i> Tarayıcıda açılan sayfadan giriş yap; tamamlanınca TaxCLI kendiliğinden bağlanır.</p>
+    ${event.code ? `<div class="login-progress-code"><span>Tek kullanımlık kod</span><code>${escapeHtml(event.code)}</code><button type="button" data-login-copy>Kopyala</button></div>` : ""}
+    ${event.url ? `<button type="button" class="ghost-button" data-login-open><i class="fa-solid fa-arrow-up-right-from-square"></i> Giriş sayfasını aç</button>` : ""}`;
+  card.querySelector("[data-login-cancel]").addEventListener("click", () => { window.agentHub.cancelEngineLogin(event.engineId).catch(() => {}); card.hidden = true; });
+  card.querySelector("[data-login-open]")?.addEventListener("click", () => window.agentHub.openExternal(event.url).catch((error) => toast(error.message, "error")));
+  card.querySelector("[data-login-copy]")?.addEventListener("click", () => navigator.clipboard?.writeText(event.code).then(() => toast("Kod kopyalandı.")).catch(() => {}));
+}
+window.agentHub.onEngineLoginEvent?.((event) => {
+  if (!event?.engineId) return;
+  const card = $("#loginProgressCard");
+  const name = engines.find((item) => item.id === event.engineId)?.name || event.label || event.engineId;
+  if (event.phase === "waiting") return renderLoginCard(event);
+  if (card?.dataset.engine === event.engineId) card.hidden = true;
+  if (event.phase === "done") {
+    toast(`${name} bağlandı.`);
+    pushNotification({ type: "success", title: `${name} bağlandı`, message: "Tarayıcıdaki giriş tamamlandı; modeller artık kullanılabilir." });
+    delete availableModels[event.engineId];
+    detectEngines(true);
+  } else if (event.phase === "error") {
+    toast(`${name} girişi tamamlanamadı: ${event.message || "bilinmeyen hata"}`, "error");
+  }
+});
 
 let apiKeyProvider = "nvidia";
 async function openApiKeyModal(providerId = "nvidia") {
@@ -6392,6 +6487,15 @@ async function detectEngines(quiet = false) {
 }
 
 function updateModelButton() {
+  const multi = Boolean(contextFlags.multiAi);
+  $("#clearMultiAi")?.toggleAttribute("hidden", !multi);
+  $("#modelButton")?.classList.toggle("multi-ai", multi);
+  if (multi) {
+    // A comparison runs every selected model, so the single-model label would be misleading.
+    $("#modelButton").innerHTML = `<i class="fa-solid fa-code-branch"></i> Çoklu AI · ${multiAiSelection.length} <i class="fa-solid fa-chevron-down"></i>`;
+    $("#modelButton").title = "Karşılaştırılacak modelleri düzenle";
+    return;
+  }
   if (routingScope === "all") {
     $("#modelButton").innerHTML = `<i class="fa-solid fa-shuffle"></i> Tüm AI'lar · Auto <i class="fa-solid fa-chevron-down"></i>`;
     return;
@@ -6622,13 +6726,34 @@ async function advanceOnboarding() {
     renderOnboarding();
     return;
   }
-  localStorage.setItem("taxcli:onboarding-version", ONBOARDING_VERSION);
+  await markOnboardingDone();
   closeModal("onboardingModal");
   toast("Kurulum tamamlandı. TaxCLI hazır.");
 }
 
-function maybeStartOnboarding() {
+async function markOnboardingDone() {
+  localStorage.setItem("taxcli:onboarding-version", ONBOARDING_VERSION);
+  await window.agentHub.completeOnboarding?.(ONBOARDING_VERSION).catch(() => {});
+}
+
+async function skipOnboarding() {
+  await markOnboardingDone();
+  closeModal("onboardingModal");
+  toast("Kurulum atlandı. Ayarları istediğin zaman Ayarlar'dan değiştirebilirsin.");
+}
+
+async function maybeStartOnboarding() {
   if (localStorage.getItem("taxcli:onboarding-version") === ONBOARDING_VERSION) return;
+  const saved = await window.agentHub.getOnboardingState?.().catch(() => ({}));
+  if (saved?.version === ONBOARDING_VERSION) {
+    localStorage.setItem("taxcli:onboarding-version", ONBOARDING_VERSION);
+    return;
+  }
+  // Someone who already added projects has clearly set TaxCLI up; don't walk them through it again.
+  if (projects.length) {
+    await markOnboardingDone();
+    return;
+  }
   onboardingStep = 0;
   renderOnboarding();
   openModal("onboardingModal");
@@ -6906,6 +7031,7 @@ function renderModelList(query = "") {
   const models = normalizeModelEntries(availableModels[activeEngine] || modelPresets[activeEngine] || []);
   const q = query.toLowerCase().trim();
   const filtered = models.filter((model) => {
+    if (isModelSilent(activeEngine, model.id)) return false;
     if (!q) return true;
     return model.id.toLowerCase().includes(q) || model.label.toLowerCase().includes(q);
   });
@@ -7058,6 +7184,8 @@ function applyUserSettings() {
   setField("settingsLocalHistory", userSettings.localHistory, true);
   setField("settingsHomepage", userSettings.homepage);
   setField("settingsTips", userSettings.tips, true);
+  setField("settingsHideSilentModels", Boolean(userSettings.hideSilentModels), true);
+  renderModelHealthStatus();
   renderLanguageOptions();
   setField("settingsAutoUpdateClis", userSettings.autoUpdateClis !== false, true);
   setField("settingsSilentUpdate", userSettings.silentUpdate !== false, true);
@@ -7128,6 +7256,7 @@ function applyUserSettings() {
   window.agentHub.setGlobalEngineAutoUpdate?.(userSettings.autoUpdateClis !== false).catch(() => {});
   window.agentHub.setSilentUpdate?.(userSettings.silentUpdate !== false).catch(() => {});
   applyComposerSkin();
+  applySuggestionStyle();
   document.body.classList.toggle("hide-changes-summary", userSettings.showChangesSummary === false);
   document.body.classList.toggle("beta-badge", Boolean(userSettings.betaBadge));
   if (!userSettings.browserAutoPanel) {
@@ -7156,6 +7285,7 @@ function collectAndSaveSettings(showConfirmation = true) {
     localHistory: Boolean(val("settingsLocalHistory", true)),
     homepage: String(val("settingsHomepage", "https://www.google.com")).trim() || "https://www.google.com",
     tips: Boolean(val("settingsTips", true)),
+    hideSilentModels: Boolean(val("settingsHideSilentModels", false)),
     language: String(val("settingsLanguage", userSettings.language || "tr")),
     autoUpdateClis: Boolean(val("settingsAutoUpdateClis", true)),
     silentUpdate: Boolean(val("settingsSilentUpdate", true)),
@@ -7199,7 +7329,9 @@ function collectAndSaveSettings(showConfirmation = true) {
     betaBadge: Boolean(val("settingsBetaBadge", false)),
     shortcuts: Object.assign({}, defaultShortcuts, userSettings.shortcuts || {}),
     composerSkin: userSettings.composerSkin,
-    composerGlow: userSettings.composerGlow
+    composerGlow: userSettings.composerGlow,
+    suggestionStyle: userSettings.suggestionStyle,
+    showSuggestions: userSettings.showSuggestions
   };
   try {
     const parsed = new URL(next.homepage);
@@ -7972,6 +8104,8 @@ window.agentHub.getUpdateStatus?.().then(renderUpdateState).catch(() => {});
 $("#newTask").addEventListener("click", () => createConversation());
 $$('[data-prompt]').forEach((button) => button.addEventListener("click", () => {
   $("#prompt").value = button.dataset.prompt;
+  toggleSuggestionMenu(false);
+  syncSuggestionTyping();
   renderAgentSelector();
   $("#prompt").focus();
 }));
@@ -8021,7 +8155,16 @@ $("#runTuningDropdown")?.addEventListener("focusout", (event) => {
 });
 window.addEventListener("resize", positionRunTuningMenus);
 window.addEventListener("scroll", positionRunTuningMenus, true);
-$("#modelButton").addEventListener("click", (event) => { event.stopPropagation(); toggleModelDropdown(); });
+$("#modelButton").addEventListener("click", (event) => {
+  event.stopPropagation();
+  if (contextFlags.multiAi) return openMultiAiModal();
+  toggleModelDropdown();
+});
+$("#clearMultiAi")?.addEventListener("click", (event) => {
+  event.stopPropagation();
+  contextFlags.multiAi = false;
+  renderContextChips();
+});
 $("#modelDropdown").addEventListener("click", (event) => event.stopPropagation());
 $("#modelSearch").addEventListener("input", (event) => { if (routingScope !== "all") renderModelList(event.target.value); });
 $("#approvalButton").addEventListener("click", (event) => { event.stopPropagation(); toggleMenu("approvalMenu"); });
@@ -8565,6 +8708,7 @@ $("#onboardingBack")?.addEventListener("click", () => {
   onboardingStep -= 1;
   renderOnboarding();
 });
+$("#onboardingSkip")?.addEventListener("click", () => skipOnboarding().catch((error) => toast(error.message, "error")));
 $("#onboardingNext")?.addEventListener("click", () => advanceOnboarding().catch((error) => toast(error.message, "error")));
 $$('[data-close-modal]').forEach((button) => button.addEventListener("click", () => closeModal(button.dataset.closeModal)));
 $$('.modal-backdrop').forEach((backdrop) => backdrop.addEventListener("click", (event) => {
@@ -9289,6 +9433,109 @@ function renderComposerSkinSettings() {
   document.querySelectorAll("[data-glow-speed]").forEach((button) => button.classList.toggle("active", button.dataset.glowSpeed === glow.speed));
 }
 
+// ── Quick suggestions (Ayarlar → Görünüm → Hızlı öneriler) ─────────────
+function suggestionStyleList() {
+  return [
+    { id: "classic", label: "Klasik", note: "Önceki görünüm" },
+    { id: "links", label: "Sade bağlantılar", note: "Çerçevesiz yazı" },
+    { id: "segment", label: "Bitişik segment", note: "Tek çerçeve" },
+    { id: "cards", label: "Açıklamalı kartlar", note: "Başlık ve açıklama" },
+    { id: "color", label: "Renkli ikonlar", note: "Eylem başına renk" },
+    { id: "commands", label: "Komutlar", note: "/analiz gibi kısayollar" },
+    { id: "inside", label: "Kutunun içinde", note: "Yazınca gizlenir" },
+    { id: "list", label: "Dikey liste", note: "Alt alta satırlar" },
+    { id: "glow", label: "Işıklı kenar", note: "Vurgu renginde ışık" },
+    { id: "tiles", label: "Büyük karolar", note: "Büyük ikonlar" },
+    { id: "single", label: "Tek düğme", note: "Basınca açılır" }
+  ];
+}
+
+function suggestionSettings() {
+  const ids = suggestionStyleList().map((item) => item.id);
+  return { style: ids.includes(userSettings.suggestionStyle) ? userSettings.suggestionStyle : "classic", visible: userSettings.showSuggestions !== false };
+}
+
+function saveSuggestionSettings(patch = {}) {
+  Object.assign(userSettings, patch);
+  localStorage.setItem("agenthub:user-settings", JSON.stringify(userSettings));
+  applySuggestionStyle();
+}
+
+// "inside" moves the bar into the composer; a comment marks its home so the other styles get it back.
+function applySuggestionStyle() {
+  const bar = document.getElementById("suggestionsBar");
+  if (!bar) return;
+  const { style, visible } = suggestionSettings();
+  bar.dataset.variant = style;
+  bar.hidden = !visible;
+  toggleSuggestionMenu(false);
+  const home = applySuggestionStyle.home ||= (() => { const marker = document.createComment("suggestions-slot"); bar.before(marker); return marker; })();
+  const composer = document.querySelector("#workspaceView .composer");
+  if (style === "inside" && composer) {
+    const meta = document.getElementById("composerMetaRow");
+    if (meta && meta.parentElement === composer) composer.insertBefore(bar, meta);
+    else composer.append(bar);
+  } else if (bar.previousSibling !== home) home.after(bar);
+  syncSuggestionTyping();
+  renderSuggestionSettings();
+}
+
+function toggleSuggestionMenu(open) {
+  const bar = document.getElementById("suggestionsBar");
+  const toggle = document.getElementById("suggestionsToggle");
+  if (!bar || !toggle) return;
+  const next = typeof open === "boolean" ? open : !bar.classList.contains("open");
+  bar.classList.toggle("open", next && bar.dataset.variant === "single");
+  toggle.setAttribute("aria-expanded", String(bar.classList.contains("open")));
+}
+
+function syncSuggestionTyping() {
+  document.getElementById("suggestionsBar")?.classList.toggle("typing", Boolean($("#prompt")?.value.trim()));
+}
+
+// "/analiz" etc. typed alone in the composer runs that suggestion's full prompt.
+function expandSuggestionCommand(text) {
+  const command = String(text || "").trim().toLowerCase();
+  if (!command.startsWith("/")) return text;
+  const match = [...document.querySelectorAll("#suggestionsBar [data-command]")].find((button) => button.dataset.command === command);
+  if (match) { $("#prompt").value = match.dataset.prompt; return match.dataset.prompt; }
+  return text;
+}
+
+function suggestionStylePreview(id) {
+  const chip = (cls = "") => `<i class="sp-chip ${cls}"></i>`;
+  const previews = {
+    classic: `<span class="sp-row">${chip()}${chip()}${chip()}</span>`,
+    links: '<span class="sp-row"><b class="sp-line"></b><b class="sp-line"></b><b class="sp-line"></b></span>',
+    segment: '<span class="sp-row sp-seg"><b class="sp-line"></b><b class="sp-line"></b><b class="sp-line"></b></span>',
+    cards: '<span class="sp-row"><i class="sp-card"><b></b><b class="s"></b></i><i class="sp-card"><b></b><b class="s"></b></i><i class="sp-card"><b></b><b class="s"></b></i></span>',
+    color: '<span class="sp-row"><i class="sp-chip dot b"></i><i class="sp-chip dot o"></i><i class="sp-chip dot g"></i></span>',
+    commands: '<span class="sp-row"><i class="sp-chip cmd"></i><i class="sp-chip cmd"></i><i class="sp-chip cmd"></i></span>',
+    inside: '<span class="sp-box"><b class="sp-line w"></b><span class="sp-row in"><i class="sp-chip sq"></i><i class="sp-chip sq"></i><i class="sp-chip sq"></i></span></span>',
+    list: '<span class="sp-list"><b></b><b></b><b></b></span>',
+    glow: `<span class="sp-row">${chip("glow")}${chip("glow")}${chip("glow")}</span>`,
+    tiles: '<span class="sp-row"><i class="sp-tile"></i><i class="sp-tile"></i><i class="sp-tile"></i></span>',
+    single: '<span class="sp-row"><i class="sp-chip one"></i></span>'
+  };
+  return `<span class="sgp" aria-hidden="true"><span class="sp-composer"></span>${previews[id] || ""}</span>`;
+}
+
+function renderSuggestionSettings() {
+  const grid = document.getElementById("suggestionStyleGrid");
+  if (!grid) return;
+  const { style, visible } = suggestionSettings();
+  const toggle = document.getElementById("settingsShowSuggestions");
+  if (toggle) toggle.checked = visible;
+  grid.hidden = !visible;
+  grid.innerHTML = suggestionStyleList().map((item) => `<button type="button" class="composer-skin-card suggestion-style-card ${item.id === style ? "selected" : ""}" role="radio" aria-checked="${item.id === style}" data-suggestion-style="${item.id}">${suggestionStylePreview(item.id)}<span class="theme-card-label"><strong>${escapeHtml(item.label)}<small>${escapeHtml(item.note)}</small></strong><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span></button>`).join("");
+  grid.querySelectorAll("[data-suggestion-style]").forEach((button) => button.addEventListener("click", () => saveSuggestionSettings({ suggestionStyle: button.dataset.suggestionStyle })));
+}
+
+document.getElementById("settingsShowSuggestions")?.addEventListener("change", (event) => saveSuggestionSettings({ showSuggestions: event.target.checked }));
+document.getElementById("suggestionsToggle")?.addEventListener("click", (event) => { event.stopPropagation(); toggleSuggestionMenu(); });
+document.addEventListener("click", (event) => { if (!event.target.closest?.("#suggestionsBar")) toggleSuggestionMenu(false); });
+document.getElementById("prompt")?.addEventListener("input", syncSuggestionTyping);
+
 document.getElementById("glowAnimated")?.addEventListener("change", (event) => saveComposerSkinSettings({ glow: { animated: event.target.checked } }));
 document.querySelectorAll("#glowAnimation [data-glow-anim]").forEach((button) => button.addEventListener("click", () => saveComposerSkinSettings({ glow: { animation: button.dataset.glowAnim } })));
 document.querySelectorAll("#glowSpeed [data-glow-speed]").forEach((button) => button.addEventListener("click", () => saveComposerSkinSettings({ glow: { speed: button.dataset.glowSpeed } })));
@@ -9300,6 +9547,82 @@ document.querySelectorAll("#glowSpeed [data-glow-speed]").forEach((button) => bu
   });
 }
 applyComposerSkin();
+applySuggestionStyle();
+
+// ── Model health ("Yanıt vermeyen modelleri gizle") ─────────────────────
+// Each launch (while the setting is on) every model of every signed-in engine gets a short
+// "Selam"; models that fail, time out or stay silent are hidden from the model pickers.
+const MODEL_HEALTH_KEY = "taxcli:model-health";
+let modelHealthRun = null;
+function readModelHealth() {
+  try { return JSON.parse(localStorage.getItem(MODEL_HEALTH_KEY) || "null") || { engines: {} }; } catch { return { engines: {} }; }
+}
+function isModelSilent(engineId, modelId) {
+  if (!userSettings.hideSilentModels || !modelId || modelId === "__auto__") return false;
+  return readModelHealth().engines?.[engineId]?.[modelId]?.ok === false;
+}
+function renderModelHealthStatus(progress = null) {
+  const status = $("#modelHealthStatus");
+  if (!status) return;
+  $("#modelHealthActions")?.toggleAttribute("hidden", !userSettings.hideSilentModels);
+  if (!userSettings.hideSilentModels) { status.textContent = ""; return; }
+  if (progress) { status.textContent = `Denetleniyor: ${progress.done} / ${progress.total} model…`; return; }
+  const health = readModelHealth();
+  const results = Object.values(health.engines || {}).flatMap((models) => Object.values(models));
+  if (!results.length) { status.textContent = "Henüz denetlenmedi."; return; }
+  const silent = results.filter((item) => item.ok === false).length;
+  status.textContent = `Son denetim ${new Date(health.at).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}: ${results.length - silent} model yanıt verdi, ${silent} model gizlendi.`;
+}
+async function runModelHealthCheck() {
+  if (modelHealthRun) return modelHealthRun;
+  modelHealthRun = (async () => {
+    const targets = detected.filter((item) => item.installed && item.authenticated && engines.some((engine) => engine.id === item.id));
+    const jobs = [];
+    for (const target of targets) {
+      let models = [];
+      try { models = normalizeModelEntries(await window.agentHub.listModels(target.id)); } catch { models = []; }
+      for (const model of models) if (model.id && model.id !== "__auto__" && !/^auto$/i.test(model.id)) jobs.push({ engineId: target.id, model: model.id });
+    }
+    const health = { at: Date.now(), engines: {} };
+    let done = 0;
+    renderModelHealthStatus({ done, total: jobs.length });
+    const worker = async () => {
+      for (let job = jobs.shift(); job; job = jobs.shift()) {
+        const result = await window.agentHub.probeModel({ engineId: job.engineId, model: job.model }).catch((error) => ({ ok: false, error: error.message }));
+        (health.engines[job.engineId] ||= {})[job.model] = { ok: Boolean(result.ok), error: result.error || "", ms: result.ms || 0 };
+        done += 1;
+        localStorage.setItem(MODEL_HEALTH_KEY, JSON.stringify(health));
+        renderModelHealthStatus({ done, total: done + jobs.length });
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    localStorage.setItem(MODEL_HEALTH_KEY, JSON.stringify(health));
+    const results = Object.values(health.engines).flatMap((models) => Object.values(models));
+    const silent = results.filter((item) => !item.ok).length;
+    renderModelHealthStatus();
+    pushNotification({ type: silent ? "update" : "success", title: "Model denetimi bitti", message: `${results.length - silent} model yanıt verdi; ${silent} model yanıt vermediği için model seçiminde gizlendi.` });
+    return health;
+  })().finally(() => { modelHealthRun = null; });
+  return modelHealthRun;
+}
+$("#settingsHideSilentModels")?.addEventListener("change", async (event) => {
+  const input = event.target;
+  if (!input.checked) { renderModelHealthStatus(); return; }
+  const accepted = await askUserConfirmation({
+    title: "Yanıt vermeyen modeller gizlensin mi?",
+    message: "Bu ayar açıkken TaxCLI her açılışta bağlı tüm yapay zekâ modellerine kısa bir “Selam” mesajı gönderir. Cevap veren modeller ile cevap vermeyen, zaman aşımına uğrayan veya hata veren modeller ayrılır; model seçiminde yalnızca cevap verenler gösterilir. Böylece özellikle NVIDIA ve OpenCode tarafında çalışmayan modelleri seçip beklemek zorunda kalmazsın.",
+    note: "Her denetim, kullanım limiti olan modellerin limitinden çok az da olsa harcar ve model sayısına göre birkaç dakika sürebilir. Denetim sırasında arka planda CLI’ler çalışır.",
+    confirmLabel: "Ayarı aç",
+    tone: "warning",
+    eyebrow: "MODEL DENETİMİ",
+    icon: "fa-solid fa-heart-pulse"
+  });
+  input.checked = accepted;
+  collectAndSaveSettings(false);
+  renderModelHealthStatus();
+  if (accepted) runModelHealthCheck();
+});
+$("#runModelHealth")?.addEventListener("click", () => runModelHealthCheck());
 
 // ── Scheduled tasks ─────────────────────────────────────────────────────
 const scheduleApi = window.TaxCliSchedules;
@@ -9419,7 +9742,8 @@ Promise.all([loadProjects(), detectEngines(true)]).then(async () => {
   await refreshTaskQueue().catch(() => {});
   pumpTaskQueue();
   checkDueSchedules();
-  maybeStartOnboarding();
+  if (userSettings.hideSilentModels) runModelHealthCheck();
+  maybeStartOnboarding().catch(() => {});
 });
 refreshPluginStatus();
 rotateTip();

@@ -24,7 +24,9 @@ test("development EXE embeds the application icon without changing Electron and 
   const initial = resources();
   const icons = Resource.IconGroupEntry.fromEntries(initial.entries)[0].getIconItemsFromEntries(initial.entries);
   assert.equal(icons.length, icon.icons.length);
-  icons.forEach((item, index) => assert.deepEqual(Buffer.from(item.bin), Buffer.from(icon.icons[index].data.bin)));
+  // BMP-format entries (IconItem) have no raw .bin; generate() gives their bytes.
+  const iconBytes = (data) => Buffer.from(data.bin ?? data.generate());
+  icons.forEach((item, index) => assert.deepEqual(iconBytes(item), iconBytes(icon.icons[index].data)));
   const version = Resource.VersionInfo.fromEntries(initial.entries)[0];
   assert.equal(version.getStringValues(version.getAllLanguagesForStringValues()[0]).ProductName, "TaxCLI");
 

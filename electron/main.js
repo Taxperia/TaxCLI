@@ -2421,6 +2421,105 @@ ipcMain.handle("engine-runtime:remove", async (_event, engineId) => {
   return engineRuntime().remove(String(engineId || ""));
 });
 
+// Browser sign-in without a terminal window: the CLI's login command runs hidden, opens
+// the provider's page in the default browser, and TaxCLI reports progress until it exits.
+// Device-code flows (GitHub) show the one-time code in TaxCLI and open the page themselves.
+const browserLogins = new Map();
+const LOGIN_URL = /https:\/\/[^\s"'<>)\]]+/g;
+const DEVICE_CODE = /\b([A-Z0-9]{4}-[A-Z0-9]{4})\b/;
+function sendLoginEvent(event) {
+  for (const win of BrowserWindow.getAllWindows()) {
+    if (!win.isDestroyed()) win.webContents.send("engine:login-event", event);
+  }
+}
+function startBrowserLogin(engineId, invocation, args, { label, openDeviceUrl = false } = {}) {
+  browserLogins.get(engineId)?.kill();
+  const child = spawn(invocation.command, [...invocation.prefix, ...args], {
+    shell: false, windowsHide: true, cwd: os.homedir(),
+    env: { ...enrichedEnv(), ...(invocation.pathPrepend?.length ? { PATH: [...invocation.pathPrepend, enrichedEnv().PATH].join(path.delimiter) } : {}) }
+  });
+  let output = "", url = "", code = "", opened = false;
+  const kill = () => { try { if (process.platform === "win32" && child.pid) spawn("taskkill.exe", ["/pid", String(child.pid), "/t", "/f"], { windowsHide: true }); else child.kill(); } catch { /* already gone */ } };
+  browserLogins.set(engineId, { kill });
+  const timer = setTimeout(() => { kill(); sendLoginEvent({ engineId, phase: "error", message: "Giriş 10 dakika içinde tamamlanmadı." }); }, 10 * 60 * 1000);
+  const onData = (chunk) => {
+    output = (output + chunk.toString("utf8")).slice(-20000);
+    const urls = output.match(LOGIN_URL) || [];
+    const nextUrl = urls.find((item) => /login|auth|device|oauth|authorize|signin/i.test(item)) || urls[0] || "";
+    const nextCode = DEVICE_CODE.exec(output)?.[1] || "";
+    if (nextUrl !== url || nextCode !== code) {
+      url = nextUrl; code = nextCode;
+      if (openDeviceUrl && url && code && !opened) { opened = true; shell.openExternal(url).catch(() => {}); }
+      sendLoginEvent({ engineId, phase: "waiting", label, url, code });
+    }
+  };
+  child.stdout.on("data", onData);
+  child.stderr.on("data", onData);
+  child.on("error", (error) => { clearTimeout(timer); browserLogins.delete(engineId); sendLoginEvent({ engineId, phase: "error", message: error.message }); });
+  child.on("close", (exitCode) => {
+    clearTimeout(timer);
+    if (browserLogins.get(engineId)?.kill === kill) browserLogins.delete(engineId);
+    const last = output.trim().split(/\r?\n/).filter(Boolean).pop() || "";
+    sendLoginEvent(exitCode === 0 ? { engineId, phase: "done", label } : { engineId, phase: "error", label, message: redactSensitive(last).slice(0, 300) || `Giriş ${exitCode} koduyla bitti.` });
+  });
+  sendLoginEvent({ engineId, phase: "waiting", label, url: "", code: "" });
+  return { pending: true, browser: true, message: `${label} girişi tarayıcıda açılıyor. Orada tamamladığında TaxCLI kendiliğinden bağlanacak.` };
+}
+ipcMain.handle("engine:login-cancel", async (_event, engineId) => {
+  browserLogins.get(String(engineId || ""))?.kill();
+  browserLogins.delete(String(engineId || ""));
+  return true;
+});
+
+// Model health check: one tiny read-only prompt in an empty folder, to tell models that
+// answer from ones that time out or fail. Used by "Yanıt vermeyen modelleri gizle".
+const PROBE_PROMPT = "Selam. Yalnızca 'tamam' yaz.";
+function probeArgs(engineId, model, dir) {
+  switch (engineId) {
+    case "codex": return ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "-C", dir, "--model", model, "-c", `model="${model}"`, PROBE_PROMPT];
+    case "claude": return ["-p", PROBE_PROMPT, "--model", model, "--max-turns", "1", "--output-format", "text", "--permission-mode", "plan", "--no-session-persistence"];
+    case "gemini": return ["-p", PROBE_PROMPT, "--model", model, "--approval-mode", "plan", "--skip-trust"];
+    case "copilot": return ["-p", PROBE_PROMPT, "--model", model];
+    case "cursor": return ["--trust", "--workspace", dir, "--output-format", "text", "--mode", "plan", "--model", model, "-p", PROBE_PROMPT];
+    case "opencode": case "nvidia": return ["run", "--dir", dir, "--model", model, "--title", "TaxCLI", PROBE_PROMPT];
+    default: return null;
+  }
+}
+ipcMain.handle("engine:probe-model", async (_event, payload) => {
+  const engineId = String(payload?.engineId || "");
+  const model = String(payload?.model || "").trim();
+  if (!model || !/^[\w.:/@+-]{1,200}$/.test(model)) throw new Error("Geçersiz model.");
+  const invocation = await resolveEngineInvocation(engineId);
+  if (!invocation) return { ok: false, error: "CLI bulunamadı" };
+  const dir = path.join(os.tmpdir(), "taxcli-model-probe");
+  await fs.mkdir(dir, { recursive: true });
+  const args = probeArgs(engineId, model, dir);
+  if (!args) return { ok: false, error: "Desteklenmiyor" };
+  const started = Date.now();
+  try {
+    const result = await captureCommand(invocation, args, Math.min(120000, Math.max(15000, Number(payload?.timeoutMs) || 60000)));
+    const ms = Date.now() - started;
+    if (result.code === 0 && String(result.stdout || "").trim()) return { ok: true, ms };
+    const reason = String(result.stderr || result.stdout || "").trim().split(/\r?\n/).filter(Boolean).pop() || `Çıkış kodu ${result.code}`;
+    return { ok: false, ms, error: redactSensitive(reason).slice(0, 200) };
+  } catch (error) {
+    return { ok: false, ms: Date.now() - started, error: /zaman aşımı/i.test(error.message) ? "Zaman aşımı" : redactSensitive(error.message).slice(0, 200) };
+  }
+});
+
+// Sign-out through each CLI's own command; engines without one are not offered.
+const LOGOUT_ARGS = { codex: ["logout"], cursor: ["logout"], claude: ["auth", "logout"] };
+ipcMain.handle("engine:logout", async (_event, engineId) => {
+  const args = LOGOUT_ARGS[engineId];
+  if (!args) throw new Error("Bu motorun oturumu TaxCLI’den kapatılamıyor.");
+  const invocation = await resolveEngineInvocation(engineId);
+  if (!invocation) throw new Error("CLI bulunamadı.");
+  const result = await captureCommand(invocation, args, 30000);
+  if (result.code !== 0) throw new Error(redactSensitive(String(result.stderr || result.stdout || "").trim().split(/\r?\n/).pop() || "Oturum kapatılamadı."));
+  modelCache.delete(engineId);
+  return { ok: true };
+});
+
 ipcMain.handle("engine:login", async (_event, engineId) => {
   const engine = ENGINE_COMMANDS[engineId];
   if (!engine) throw new Error("Bilinmeyen motor.");
@@ -2467,13 +2566,11 @@ ipcMain.handle("engine:login", async (_event, engineId) => {
     if (gh) {
       const status = await captureCommand(gh, ["auth", "status"], 10000).catch(() => ({ code: 1 }));
       if (status.code !== 0) {
-        launchInteractiveTerminal(gh, ["auth", "login", "--web"], "GitHub Login");
-        return { pending: true, message: "Copilot için GitHub girişi açıldı. Bitince Yeniden tara." };
+        return startBrowserLogin("copilot", gh, ["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https"], { label: "GitHub", openDeviceUrl: true });
       }
       return { pending: false, message: "GitHub oturumu hazır. Copilot CLI bulundu — Yeniden tara ile doğrula." };
     }
-    launchInteractiveTerminal(invocation, engine.loginArgs || [], "Copilot Login");
-    return { pending: true, message: "Copilot giriş penceresi açıldı. Bitince Yeniden tara." };
+    return startBrowserLogin("copilot", invocation, engine.loginArgs || ["login"], { label: "GitHub", openDeviceUrl: true });
   }
 
   const invocation = await resolveEngineInvocation(engineId);
@@ -2483,15 +2580,14 @@ ipcMain.handle("engine:login", async (_event, engineId) => {
   if (engineId === "cursor" && invocation.resolvedCommand === "cursor") {
     return startEngineInstall("cursor");
   }
-  if (engineId === "cursor") {
-    launchInteractiveTerminal(invocation, ["login"], "Cursor Agent Login");
-    return { pending: true, message: "Cursor Agent giriş penceresi açıldı. Bitince Yeniden tara." };
-  }
+  if (engineId === "cursor") return startBrowserLogin("cursor", invocation, ["login"], { label: "Cursor" });
   if (engineId === "gemini") {
     launchInteractiveTerminal(invocation, [], "Gemini Google Girişi");
     return { pending: true, message: "Gemini açıldı. Bu giriş yalnızca Gemini Code Assist Standard/Enterprise veya Google Cloud hesaplarında çalışır; kişisel hesaplar Antigravity CLI kullanmalıdır." };
   }
   const loginArgs = engine.loginArgs?.length ? engine.loginArgs : [];
+  if (engineId === "codex" || engineId === "claude") return startBrowserLogin(engineId, invocation, loginArgs, { label: engine.accountLabel === "Anthropic" ? "Claude" : engine.accountLabel });
+  // OpenCode asks which provider to sign in to, so it still needs its own window.
   launchInteractiveTerminal(invocation, loginArgs, `${engineId} Login`);
   return { pending: true, message: `${engine.accountLabel} giriş penceresi açıldı. Bitince Yeniden tara'ya bas.` };
 });
@@ -2774,6 +2870,16 @@ ipcMain.handle("data:clear-local", async () => {
   return true;
 });
 ipcMain.handle("app:update-status", async () => configureAutoUpdater().snapshot());
+// Onboarding completion lives in a file: localStorage writes can be lost when the dev process is killed (Ctrl+C).
+const onboardingStatePath = () => path.join(app.getPath("userData"), "onboarding.json");
+ipcMain.handle("onboarding:get", async () => {
+  try { return JSON.parse(require("node:fs").readFileSync(onboardingStatePath(), "utf8")) || {}; } catch { return {}; }
+});
+ipcMain.handle("onboarding:set", async (_event, version) => {
+  const state = { version: String(version || "").slice(0, 20), completedAt: new Date().toISOString() };
+  require("node:fs").writeFileSync(onboardingStatePath(), JSON.stringify(state));
+  return state;
+});
 ipcMain.handle("app:set-silent-update", async (_event, enabled) => configureAutoUpdater().setSilentInstall(Boolean(enabled)));
 ipcMain.handle("app:check-for-updates", async () => configureAutoUpdater().check());
 ipcMain.handle("app:download-update", async () => configureAutoUpdater().download());

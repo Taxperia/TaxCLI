@@ -272,7 +272,6 @@
                       </div>
                     </div>
                     <div class="composer-actions">
-                      <button class="ghost-button" id="stopMultiAi" type="button" hidden>Karşılaştırmayı durdur</button>
                       <span class="run-status" id="runStatus"></span>
                       <div class="agent-anchor tuning-anchor">
                         <button class="agent-button run-tuning-button" id="runTuningButton" type="button" aria-label="Çalışma ayarları" aria-haspopup="menu" aria-controls="runTuningDropdown" aria-expanded="false">
@@ -320,6 +319,7 @@
                         <button class="model-button" id="modelButton">
                           Codex <i class="fa-solid fa-chevron-down"></i>
                         </button>
+                        <button class="model-clear" id="clearMultiAi" type="button" hidden aria-label="Çoklu AI karşılaştırmasını kaldır" title="Çoklu AI karşılaştırmasını kaldır"><i class="fa-solid fa-xmark"></i></button>
                         <div class="model-dropdown" id="modelDropdown">
                           <div class="model-search">
                             <i class="fa-solid fa-magnifying-glass"></i
@@ -337,23 +337,13 @@
                     </div>
                   </div>
                 </div>
-                <div class="suggestions" id="suggestionsBar">
-                  <button
-                    data-prompt="Bu projeyi analiz et ve mimarisini açıkla"
-                  >
-                    <i class="fa-solid fa-diagram-project" aria-hidden="true"></i>
-                    Projeyi analiz et
-                  </button>
-                  <button
-                    data-prompt="Mevcut değişiklikleri güvenlik açısından incele"
-                  >
-                    <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
-                    Güvenlik incelemesi
-                  </button>
-                  <button data-prompt="Bu proje için test planı hazırla">
-                    <i class="fa-solid fa-list-check" aria-hidden="true"></i>
-                    Test planı oluştur
-                  </button>
+                <div class="suggestions" id="suggestionsBar" data-variant="classic">
+                  <button type="button" class="sg-toggle" id="suggestionsToggle" aria-expanded="false" aria-controls="suggestionsMenu"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span>Öneriler</span><i class="fa-solid fa-chevron-up sg-caret" aria-hidden="true"></i></button>
+                  <div class="sg-items" id="suggestionsMenu">
+                    <button type="button" data-prompt="Bu projeyi analiz et ve mimarisini açıkla" data-command="/analiz" data-tone="blue"><span class="sg-icon"><i class="fa-solid fa-diagram-project" aria-hidden="true"></i></span><span class="sg-text"><span class="sg-title">Projeyi analiz et</span><span class="sg-desc">Yapıyı ve bağımlılıkları özetle</span></span><code class="sg-cmd">/analiz</code><i class="fa-solid fa-arrow-right sg-arrow" aria-hidden="true"></i></button>
+                    <button type="button" data-prompt="Mevcut değişiklikleri güvenlik açısından incele" data-command="/guvenlik" data-tone="orange"><span class="sg-icon"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><span class="sg-text"><span class="sg-title">Güvenlik incelemesi</span><span class="sg-desc">Açıkları ve riskli kodu bul</span></span><code class="sg-cmd">/guvenlik</code><i class="fa-solid fa-arrow-right sg-arrow" aria-hidden="true"></i></button>
+                    <button type="button" data-prompt="Bu proje için test planı hazırla" data-command="/test-plani" data-tone="green"><span class="sg-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span><span class="sg-text"><span class="sg-title">Test planı oluştur</span><span class="sg-desc">Eksik testleri listele</span></span><code class="sg-cmd">/test-plani</code><i class="fa-solid fa-arrow-right sg-arrow" aria-hidden="true"></i></button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -855,6 +845,12 @@
                       <div class="s-row glow-sub" id="glowSpeedRow"><span class="s-row-copy"><strong>Hız</strong><small>Animasyonun temposu</small></span><span class="s-segment" id="glowSpeed" role="radiogroup" aria-label="Animasyon hızı"><button type="button" data-glow-speed="slow">Yavaş</button><button type="button" data-glow-speed="normal">Normal</button><button type="button" data-glow-speed="fast">Hızlı</button></span></div>
                     </div>
                   </div>
+                  <h3 class="s-section-title">Hızlı öneriler</h3>
+                  <p class="s-note composer-skin-note">Mesaj kutusunun altındaki öneri düğmelerinin görünümü.</p>
+                  <div class="s-stack suggestion-toggle-stack">
+                    <label class="s-row"><span class="s-row-copy"><strong>Hızlı önerileri göster</strong><small>Kapalıyken mesaj kutusunun altında öneri düğmesi görünmez</small></span><input type="checkbox" id="settingsShowSuggestions" class="s-switch" checked /></label>
+                  </div>
+                  <div class="suggestion-style-grid" id="suggestionStyleGrid" role="radiogroup" aria-label="Hızlı öneri görünümü"></div>
                   <h3 class="s-section-title">Arayüz</h3>
                   <div class="s-stack">
                     <label class="s-row"
@@ -1071,6 +1067,22 @@
                         class="s-switch"
                         checked
                     /></label>
+                    <label class="s-row"
+                      ><span class="s-row-copy"
+                        ><strong>Yanıt vermeyen modelleri gizle</strong
+                        ><small
+                          >TaxCLI her açılışta bağlı modellere kısa bir “Selam” gönderir; cevap vermeyen, zaman aşımına uğrayan veya hata veren modeller model seçiminde gösterilmez</small
+                        ><small class="model-health-status" id="modelHealthStatus"></small
+                        ></span
+                      ><input
+                        type="checkbox"
+                        id="settingsHideSilentModels"
+                        class="s-switch"
+                    /></label>
+                    <div class="s-row" id="modelHealthActions" hidden>
+                      <span class="s-row-copy"><strong>Modelleri şimdi denetle</strong><small>Denetim arka planda çalışır; bitince sonuç bildirilir</small></span>
+                      <button class="s-btn" id="runModelHealth" type="button">Denetle</button>
+                    </div>
                   </div>
                   <div class="s-empty">
                     <i class="fa-solid fa-cube"></i>
@@ -1669,7 +1681,7 @@
         <main class="onboarding-main">
           <header><span id="onboardingEyebrow">ADIM 1 / 5</span><h2 id="onboardingTitle">TaxCLI’ye hoş geldin</h2><p id="onboardingDescription"></p></header>
           <section class="onboarding-content" id="onboardingContent"></section>
-          <footer><button class="ghost-button" id="onboardingBack" type="button">Geri</button><span id="onboardingHint"></span><button class="primary-button" id="onboardingNext" type="button">Devam et</button></footer>
+          <footer><button class="ghost-button" id="onboardingBack" type="button">Geri</button><span id="onboardingHint"></span><button class="ghost-button onboarding-skip" id="onboardingSkip" type="button">Şimdilik atla</button><button class="primary-button" id="onboardingNext" type="button">Devam et</button></footer>
         </main>
       </div>
     </div>

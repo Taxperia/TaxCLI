@@ -207,7 +207,7 @@ const deadline = setTimeout(() => { console.error("Comparison browser test timed
   assert.equal(await evaluate("window.__comparisonStarts.some(p=>p.workbenchRole==='judge')"), false);
   await evaluate(`window.__failTests=false;window.__comparisonStarts=[];window.__comparisonCleanups=[];window.__startComparison()`);
   await until("window.__comparisonStarts.length === 1");
-  await evaluate("document.querySelector('#stopMultiAi').click()");
+  await evaluate("document.querySelector('#sendButton').click()");
   await until("!multiAiPreparing");
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.comparison-candidate')].map(n=>n.dataset.status)"), ["cancelled", "cancelled", "cancelled"]);
   assert.equal(await evaluate("document.querySelector('#sendButton').disabled"), false);
