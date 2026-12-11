@@ -24,7 +24,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/images/taxcli-home.png" alt="TaxCLI desktop workspace showing supported AI coding agents" width="100%">
+  <img src="docs/images/taxcli-workspace.png" alt="TaxCLI workspace: a Codex run that edited two files, with the multi-engine composer below" width="100%">
 </p>
 
 > [!WARNING]
@@ -81,6 +81,29 @@ It is local-first: agent processes run on your computer and use the accounts or 
 - Use an experimental embedded browser and plugin surface
 
 Some adapters and UI surfaces remain experimental. See the [roadmap](docs/CLI-ROADMAP.md) for the distinction between the current desktop MVP and the planned command-line product.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/taxcli-model-arena.png" alt="Model Arena comparing three solutions by speed, cost, tests and judged quality"></td>
+    <td width="50%"><img src="docs/images/taxcli-ai-office.png" alt="AI Office with a team of six specialist agents"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Model Arena</b>: compare isolated solutions with tests and an anonymous judge</sub></td>
+    <td align="center"><sub><b>AI Office</b>: a manager plus parallel specialist agents</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/taxcli-connections.png" alt="Connections page listing the supported AI coding CLIs and their sign-in state"></td>
+    <td width="50%"><img src="docs/images/taxcli-themes.png" alt="The same conversation in the Dark, Midnight, Brand and Light themes"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><b>Connections</b>: install and sign in to each CLI in one place</sub></td>
+    <td align="center"><sub><b>Themes</b>: Dark, Midnight, Brand and Light</sub></td>
+  </tr>
+</table>
+
+Screenshots use sample projects and data.
 
 ## Get TaxCLI
 
