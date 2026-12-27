@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" />
     <title>TaxCLI</title>
     <link rel="icon" type="image/png" href="logo-icon.png" />
     <link
@@ -160,6 +160,14 @@
 
               <div class="composer-wrap">
                 <div class="engine-strip" id="engineStrip"></div>
+                <div class="voice-bar" id="voiceBar" hidden>
+                  <i class="fa-solid fa-microphone" aria-hidden="true"></i>
+                  <span id="voiceBarLabel" role="status"></span>
+                  <meter id="voiceLevel" min="0" max="1" value="0" aria-hidden="true"></meter>
+                  <button type="button" id="voiceSkip" title="Okumayı geç" aria-label="Okumayı geç"><i class="fa-solid fa-forward"></i></button>
+                  <button type="button" id="voiceDone" title="Yazıya çevir" aria-label="Yazıya çevir"><i class="fa-solid fa-check"></i></button>
+                  <button type="button" id="voiceCancel" title="Sesi kapat" aria-label="Sesi kapat"><i class="fa-solid fa-xmark"></i></button>
+                </div>
                 <div class="composer">
                   <div class="context-chips" id="contextChips"></div>
                   <div class="attachment-tray" id="attachmentTray"></div>
@@ -201,6 +209,9 @@
                         </button>
                         <button class="tool-menu-row" id="addBrowserTool">
                           <i class="fa-solid fa-globe" aria-hidden="true"></i><span>Tarayıcı</span><small>Çalışma alanına tarayıcı ekle</small>
+                        </button>
+                        <button class="tool-menu-row" id="addComputerTool">
+                          <i class="fa-solid fa-computer-mouse" aria-hidden="true"></i><span>Bilgisayarımı kullan</span><small>Bu sohbette ekranı, fareyi ve klavyeyi kullandır</small>
                         </button>
                         <button class="tool-menu-row" id="openMultiAiTool">
                           <i class="fa-solid fa-code-branch" aria-hidden="true"></i><span>Çoklu AI karşılaştır</span><span class="feature-beta-badge">Beta</span><small>Aynı görevi farklı modellerle çalıştır</small>
@@ -328,6 +339,8 @@
                           <div class="model-list" id="modelList"></div>
                         </div>
                       </div>
+                      <button type="button" class="voice-button" id="voiceMessage" title="Sesli mesaj" aria-label="Sesli mesaj" aria-pressed="false"><i class="fa-solid fa-microphone"></i></button>
+                      <button type="button" class="voice-button" id="voiceLive" title="Canlı konuşma" aria-label="Canlı konuşma" aria-pressed="false"><i class="fa-solid fa-headset"></i></button>
                       <button
                         class="send-button"
                         id="sendButton"
@@ -582,6 +595,9 @@
                 </button>
                 <button data-settings-section="computer">
                   <i class="fa-solid fa-computer-mouse"></i> Bilgisayar kontrolü
+                </button>
+                <button data-settings-section="voice">
+                  <i class="fa-solid fa-microphone"></i> Ses
                 </button>
                 <button data-settings-section="tools">
                   <i class="fa-solid fa-desktop"></i> Araçlar ve MCP
@@ -1327,7 +1343,7 @@
                     <div class="s-card-icon globe"><i class="fa-solid fa-computer-mouse"></i></div>
                     <div class="s-card-copy">
                       <strong>Bilgisayar kontrolünü etkinleştir</strong>
-                      <small id="computerStateText">Kapalı. Açtığında Codex, Claude Code ve OpenCode koşularına yerleşik <code>taxcli_computer</code> aracı eklenir.</small>
+                      <small id="computerStateText">Kapalı. Açınca mesaj kutusundaki + menüsünden “Bilgisayarımı kullan” seçeneğini ekleyebilirsin.</small>
                     </div>
                     <input type="checkbox" id="computerEnabled" class="s-switch" />
                   </div>
@@ -1340,16 +1356,39 @@
                   <div class="computer-capabilities" id="computerCapabilities"></div>
                   <h3 class="s-section-title">Güvenlik</h3>
                   <div class="s-stack">
-                    <label class="s-row"><span class="s-row-copy"><strong>Her eylemde onay iste</strong><small>Ekran görüntüsü dışındaki her eylem için köşede bir onay kartı açılır; 60 saniyede yanıt yoksa reddedilir.</small></span><input type="checkbox" id="computerRequireApproval" class="s-switch" checked /></label>
+                    <label class="s-row"><span class="s-row-copy"><strong>Her eylemde onay iste</strong><small>Ekran görüntüsü dışındaki her eylem için köşede bir onay kartı açılır; 60 saniyede yanıt yoksa reddedilir. Kapatırsan TaxCLI yeniden açılınca tekrar etkinleşir.</small></span><input type="checkbox" id="computerRequireApproval" class="s-switch" checked /></label>
+                    <label class="s-row"><span class="s-row-copy"><strong>Mesajlaşma ve e-posta uygulamaları</strong><small>Kapalıyken WhatsApp, Discord, Gmail ve benzerleri engellenir ve ekran görüntüsünde karartılır. Açıkken bile her adım onay ister; TaxCLI kapanınca yeniden kapanır.</small></span><input type="checkbox" id="computerAllowMessaging" class="s-switch" /></label>
                     <div class="s-row"><span class="s-row-copy"><strong>Acil durdurma</strong><small>Ajan çalışırken <kbd id="computerShortcut">Ctrl+Alt+Esc</kbd> tüm bilgisayar kontrolünü anında durdurur.</small></span><button type="button" class="s-btn danger-outline inline" id="computerStop"><i class="fa-solid fa-hand"></i> Şimdi durdur</button></div>
                   </div>
                   <ul class="computer-guardrails">
-                    <li><i class="fa-solid fa-lock"></i>Parola yöneticileri ve Windows kimlik pencereleri odaktayken eylemler engellenir; parola veya ödeme isteyen pencerelere yazı yazılmaz.</li>
+                    <li><i class="fa-solid fa-lock"></i>Parola yöneticisi, banka ve ödeme pencereleri engellenir ve ekran görüntüsünde karartılır.</li>
+                    <li><i class="fa-solid fa-ban"></i>Dosya silme, terminal, Başlat menüsü, bahis ve yetişkin siteleri onay versen bile engellenir.</li>
                     <li><i class="fa-solid fa-gauge"></i>Dakikada en fazla 90 eylem; plan / salt okunur koşulara hiçbir zaman eklenmez.</li>
                     <li><i class="fa-solid fa-plug-circle-xmark"></i>TaxCLI kapalıysa araç hiçbir eylem yapamaz. Gemini, Copilot ve Cursor desteği henüz yok.</li>
                   </ul>
                   <div class="section-inline-head computer-log-head"><h3 class="s-section-title">Son eylemler</h3><button type="button" class="s-btn" id="computerRefresh"><i class="fa-solid fa-rotate"></i> Yenile</button></div>
                   <div class="computer-log" id="computerLog"><div class="notification-empty">Henüz eylem yok.</div></div>
+                </section>
+
+                <section class="settings-panel" data-settings-panel="voice">
+                  <header class="settings-panel-head">
+                    <h2>Ses</h2>
+                    <p>Sesli mesaj gönder veya seçtiğin modelle canlı konuş</p>
+                  </header>
+                  <h3 class="s-section-title">Ses tanıma</h3>
+                  <div class="s-stack">
+                    <label class="s-row"><span class="s-row-copy"><strong>Servis</strong><small>Konuşman yalnızca bu servise gönderilir. Ücret ve sınırlar kendi hesabına aittir.</small></span><select id="voiceProvider" class="s-select"></select></label>
+                  </div>
+                  <div class="s-stack voice-providers" id="voiceProviderList"></div>
+                  <h3 class="s-section-title">Davranış</h3>
+                  <div class="s-stack">
+                    <label class="s-row"><span class="s-row-copy"><strong>Sesli mesajı hemen gönder</strong><small>Kapalıyken yazı önce mesaj kutusuna gelir</small></span><input type="checkbox" id="voiceAutoSend" class="s-switch" /></label>
+                    <label class="s-row"><span class="s-row-copy"><strong>Yanıtları sesli oku</strong><small>Canlı konuşmada yanıtlar her zaman okunur</small></span><input type="checkbox" id="voiceReadAloud" class="s-switch" /></label>
+                    <label class="s-row"><span class="s-row-copy"><strong>Okuma sesi</strong><small>Bilgisayarında yüklü sesler kullanılır; yanıt metni dışarı gönderilmez</small></span><select id="voiceName" class="s-select"></select></label>
+                    <label class="s-row"><span class="s-row-copy"><strong>Okuma hızı</strong></span><select id="voiceRate" class="s-select"><option value="0.8">Yavaş</option><option value="1">Normal</option><option value="1.2">Hızlı</option><option value="1.4">Çok hızlı</option></select></label>
+                  </div>
+                  <p class="s-note">İşlem onayları sesle verilemez; ekrandan onaylaman gerekir. Canlı konuşmayı “konuşmayı bitir” diyerek de kapatabilirsin.</p>
+                  <button type="button" class="s-btn" id="voiceTest"><i class="fa-solid fa-volume-high"></i> Sesi dene</button>
                 </section>
 
                 <section class="settings-panel" data-settings-panel="browser">
@@ -1748,5 +1787,7 @@
     <script src="chat-navigator.js"></script>
     <script src="app.js"></script>
     <script src="skills-settings.js"></script>
+    <script src="voice.js"></script>
+    <script src="voice-ui.js"></script>
   </body>
 </html>

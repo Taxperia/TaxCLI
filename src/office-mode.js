@@ -48,6 +48,42 @@
       color: "#82b8ff",
       defaultInstructions: "Tehdit modeli çıkar, güvenlik ve gizlilik açıklarını denetle, doğrulanabilir düzeltmeler öner."
     },
+    tester: {
+      label: "Test mühendisi",
+      icon: "fa-solid fa-vial",
+      color: "#8fe3c0",
+      defaultInstructions: "Birim, entegrasyon ve uçtan uca testleri yaz ve çalıştır; hata senaryolarını ve kenar durumları kapsa, uygulama kodunu yalnızca test edilebilirlik için gerekirse değiştir."
+    },
+    devops: {
+      label: "DevOps ve yayın uzmanı",
+      icon: "fa-solid fa-gears",
+      color: "#ffb27a",
+      defaultInstructions: "CI/CD, derleme, paketleme, kapsayıcı ve yayın yapılandırmasını hazırla; hiçbir yere dağıtım yapma ve gizli değerleri dosyalara yazma."
+    },
+    database: {
+      label: "Veritabanı uzmanı",
+      icon: "fa-solid fa-database",
+      color: "#6fc7e8",
+      defaultInstructions: "Şema, geri alınabilir migration, indeks ve sorguları tasarla ve uygula; veri kaybı riski taşıyan adımları açıkça raporla."
+    },
+    writer: {
+      label: "Teknik yazar",
+      icon: "fa-solid fa-pen-nib",
+      color: "#e3d27a",
+      defaultInstructions: "README, kullanım kılavuzu, API belgesi ve değişiklik günlüğünü koda bakarak yaz; doğrulamadığın davranışı belgeleme."
+    },
+    localization: {
+      label: "Yerelleştirme uzmanı",
+      icon: "fa-solid fa-language",
+      color: "#b7a6ff",
+      defaultInstructions: "Çeviri dosyalarını, çevrilmemiş metinleri, tarih, sayı ve çoğul biçimlerini tamamla; anahtarların tüm dillerde bulunduğunu doğrula."
+    },
+    performance: {
+      label: "Performans uzmanı",
+      icon: "fa-solid fa-gauge-high",
+      color: "#ff9d9d",
+      defaultInstructions: "Yavaş sorgu, gereksiz iş, bellek ve paket boyutu sorunlarını ölçüme dayanarak bul; beklenen kazancıyla birlikte somut düzeltmeler öner."
+    },
     reviewer: {
       label: "Kalite denetçisi",
       icon: "fa-solid fa-magnifying-glass-check",
@@ -96,8 +132,28 @@
     "security-auditor": "security",
     "guvenlik-denetcisi": "security",
     quality: "reviewer",
-    qa: "reviewer",
-    tester: "reviewer",
+    qa: "tester",
+    test: "tester",
+    "test-engineer": "tester",
+    "test-muhendisi": "tester",
+    ops: "devops",
+    sre: "devops",
+    release: "devops",
+    "devops-ve-yayin-uzmani": "devops",
+    db: "database",
+    dba: "database",
+    "database-engineer": "database",
+    "veritabani-uzmani": "database",
+    docs: "writer",
+    documentation: "writer",
+    "technical-writer": "writer",
+    "teknik-yazar": "writer",
+    i18n: "localization",
+    l10n: "localization",
+    translator: "localization",
+    "yerellestirme-uzmani": "localization",
+    perf: "performance",
+    "performans-uzmani": "performance",
     analyst: "reviewer",
     "quality-reviewer": "reviewer",
     "kalite-denetcisi": "reviewer"
@@ -149,12 +205,18 @@
     const patterns = [
       ["manager", /(^|-)(manager|yonetici|team-lead|lead|boss|owner)(-|$)/],
       ["security", /(^|-)(security|guvenlik)(-|$)/],
+      ["database", /(^|-)(database|dba|veritabani|sql|migration)(-|$)/],
+      ["devops", /(^|-)(devops|sre|ci-cd|deployment)(-|$)/],
+      ["localization", /(^|-)(localization|i18n|l10n|yerellestirme|translator|ceviri)(-|$)/],
+      ["performance", /(^|-)(performance|performans)(-|$)/],
+      ["writer", /(^|-)(technical-writer|teknik-yazar|documentation|dokumantasyon)(-|$)/],
+      ["tester", /(^|-)(tester|qa|test-engineer|test-muhendisi)(-|$)/],
       ["frontend", /(^|-)(frontend|front-end|ui|arayuz|react)(-|$)/],
       ["backend", /(^|-)(backend|back-end|api|server|sunucu|veri)(-|$)/],
       ["designer", /(^|-)(designer|design|tasarimci|tasarim|gorsel|ux)(-|$)/],
       ["researcher", /(^|-)(researcher|research|arastirmaci|arastirma|fikir|planner)(-|$)/],
       ["developer", /(^|-)(developer|coder|engineer|kodlayici|kod|yazilim)(-|$)/],
-      ["reviewer", /(^|-)(reviewer|quality|kalite|qa|tester|analyst|denetci)(-|$)/]
+      ["reviewer", /(^|-)(reviewer|quality|kalite|analyst|denetci)(-|$)/]
     ];
     return patterns.find(([, pattern]) => pattern.test(evidence))?.[0] || "";
   }
@@ -222,8 +284,8 @@
     return normalized.filter((member) => member.enabled && member.id !== manager?.id);
   }
 
-  const READ_ONLY_ROLES = Object.freeze(["security", "researcher", "reviewer"]);
-  const IMPLEMENTING_ROLES = Object.freeze(["developer", "frontend", "backend", "designer"]);
+  const READ_ONLY_ROLES = Object.freeze(["security", "researcher", "reviewer", "performance"]);
+  const IMPLEMENTING_ROLES = Object.freeze(["developer", "frontend", "backend", "designer", "tester", "devops", "database", "writer", "localization"]);
 
   function isReadOnlyRole(role) {
     return READ_ONLY_ROLES.includes(role);
@@ -253,7 +315,7 @@ Dağıtım kuralları:
 1. Her etkin çalışana tam olarak bir görev ver; workerId değeri yalnızca şunlardan biri olabilir: ${ids || "—"}.
 2. Görevleri dosya/modül sınırlarına göre böl. Aynı dosyayı iki çalışana verme; "ownedPaths" alanında her çalışanın değiştirebileceği dosya veya klasörleri yaz.
 3. Hem arayüz hem sunucu işi varsa frontend ile backend'e ayrı ver; endpoint, veri şekli ve hata biçimini "acceptance" içinde sözleşme olarak yaz.
-4. Salt okunur çalışanlara (güvenlik, araştırma, kalite) kod yazanların işini tekrar etmeyen inceleme/araştırma görevi ver; ownedPaths boş dizi olsun.
+4. Salt okunur çalışanlara (güvenlik, araştırma, kalite, performans) kod yazanların işini tekrar etmeyen inceleme/araştırma görevi ver; ownedPaths boş dizi olsun.
 5. Görev metinleri somut olsun: hangi dosya, hangi davranış, nasıl doğrulanacak. Kullanıcı hedefini olduğu gibi kopyalama.
 6. Hedef küçükse herkese iş uydurma: gereksiz çalışanlara "Kısa bağımsız inceleme yap ve riskleri raporla" gibi salt okunur görev ver.
 
@@ -294,7 +356,10 @@ Yanıt biçimi (başka hiçbir metin, açıklama veya kod bloğu ekleme):
     let best = null;
     for (const candidate of candidateJsonObjects(raw)) {
       let parsed = null;
-      try { parsed = JSON.parse(candidate.trim()); } catch { continue; }
+      try { parsed = JSON.parse(candidate.trim()); } catch {
+        // Trailing commas are the most common slip in otherwise valid plans.
+        try { parsed = JSON.parse(candidate.trim().replace(/,\s*([}\]])/g, "$1")); } catch { continue; }
+      }
       if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
         if (Array.isArray(parsed.assignments)) return parsed;
         best = best || parsed;
@@ -307,14 +372,15 @@ Yanıt biçimi (başka hiçbir metin, açıklama veya kod bloğu ekleme):
     const goal = String(task || "").trim();
     const hasFrontend = workers.some((item) => item.role === "frontend");
     const hasBackend = workers.some((item) => item.role === "backend");
-    const firstBuilder = workers.find((item) => IMPLEMENTING_ROLES.includes(item.role) && item.role !== "designer");
+    const firstBuilder = workers.find((item) => item.role === "developer");
+    const hasDatabase = workers.some((item) => item.role === "database");
     const byRole = {
       frontend: {
         task: `Hedefin yalnızca arayüz/istemci katmanını uygula${hasBackend ? "; sunucu ve veri katmanına dokunma, backend çalışanının API sözleşmesini varsay ve raporla" : ""}: ${goal}`,
         acceptance: "Çalışan arayüz, responsive ve erişilebilir durumlar, entegrasyon noktaları ve doğrulama."
       },
       backend: {
-        task: `Hedefin yalnızca sunucu/API/veri katmanını uygula${hasFrontend ? "; arayüz dosyalarına dokunma" : ""}: ${goal}`,
+        task: `Hedefin yalnızca sunucu/API${hasDatabase ? "" : "/veri"} katmanını uygula${hasDatabase ? "; şema ve migration dosyalarına dokunma" : ""}${hasFrontend ? "; arayüz dosyalarına dokunma" : ""}: ${goal}`,
         acceptance: "Çalışan API/veri katmanı, doğrulama, hata sözleşmesi ve test sonucu."
       },
       developer: worker.id === firstBuilder?.id
@@ -324,6 +390,12 @@ Yanıt biçimi (başka hiçbir metin, açıklama veya kod bloğu ekleme):
         task: `Uygulama mantığını değiştirmeden yalnızca görsel tasarım, stil ve varlık işini yap: ${goal}`,
         acceptance: "Stil/varlık değişiklikleri ve kısa tasarım notu; mantık dosyalarına dokunulmamış olmalı."
       },
+      tester: { task: `Uygulama kodunu değiştirmeden hedef için eksik testleri yaz ve çalıştır: ${goal}`, acceptance: "Yeni testler, çalıştırma sonucu ve bulunan hatalar." },
+      devops: { task: `Yalnızca derleme, CI ve paketleme yapılandırmasını hedefe göre güncelle; dağıtım yapma: ${goal}`, acceptance: "Yapılandırma değişiklikleri ve yerelde doğrulanan adımlar." },
+      database: { task: `Yalnızca şema, migration ve sorgu katmanını uygula: ${goal}`, acceptance: "Geri alınabilir migration, indeks gerekçesi ve veri kaybı riskleri." },
+      writer: { task: `Kod değiştirmeden yalnızca hedefle ilgili belgeleri yaz veya güncelle: ${goal}`, acceptance: "Koda göre doğrulanmış belgeler." },
+      localization: { task: `Yalnızca çeviri dosyalarını ve çevrilmemiş metinleri tamamla: ${goal}`, acceptance: "Tüm dillerde eksiksiz anahtarlar ve biçim kontrolü." },
+      performance: { task: `Kod yazmadan hedefin performans etkilerini incele: ${goal}`, acceptance: "Ölçüme dayalı bulgular ve beklenen kazanç." },
       researcher: { task: `Kod yazmadan hedefi araştır; alternatifleri, riskleri ve öneriyi raporla: ${goal}`, acceptance: "Kanıta dayalı kısa öneri listesi." },
       security: { task: `Kod yazmadan hedefin güvenlik etkilerini incele ve somut bulgular raporla: ${goal}`, acceptance: "Önem derecesiyle bulgular ve önerilen düzeltmeler." },
       reviewer: { task: `Kod yazmadan hedefin gereksinimlerini, test ve kalite risklerini incele: ${goal}`, acceptance: "Eksikler, kenar durumları ve doğrulama önerileri." }
@@ -349,14 +421,23 @@ Yanıt biçimi (başka hiçbir metin, açıklama veya kod bloğu ekleme):
     const workers = workersOf(team);
     const workerIds = new Set(workers.map((worker) => worker.id));
     const byName = new Map(workers.map((worker) => [String(worker.name).toLocaleLowerCase("tr-TR"), worker.id]));
+    const byLowerId = new Map(workers.map((worker) => [worker.id.toLowerCase(), worker.id]));
     const byId = new Map();
     for (const item of parsed.assignments) {
       let workerId = String(item?.workerId || item?.worker || item?.id || "").trim();
       // Models sometimes answer with the display name instead of the id.
-      if (!workerIds.has(workerId)) workerId = byName.get(workerId.toLocaleLowerCase("tr-TR")) || "";
-      if (!workerId || byId.has(workerId)) continue;
+      if (!workerIds.has(workerId)) workerId = byLowerId.get(workerId.toLowerCase()) || byName.get(workerId.toLocaleLowerCase("tr-TR")) || "";
+      if (!workerId) continue;
       const taskText = String(item?.task || "").trim().slice(0, 6000);
       if (!taskText) continue;
+      const previous = byId.get(workerId);
+      if (previous) {
+        // A manager may split one person's work over several entries; keep all of it.
+        previous.task = `${previous.task}\n\n${taskText}`.slice(0, 6000);
+        previous.acceptance = [previous.acceptance, String(item?.acceptance || "").trim()].filter(Boolean).join("\n").slice(0, 3000);
+        if (Array.isArray(item?.ownedPaths)) previous.ownedPaths = [...new Set([...previous.ownedPaths, ...item.ownedPaths.map((value) => String(value).trim()).filter(Boolean)])].slice(0, 24);
+        continue;
+      }
       byId.set(workerId, {
         workerId,
         task: taskText,
@@ -412,6 +493,8 @@ Son yanıtını şu başlıklarla, kısa tut:
 ## Riskler ve yöneticiye notlar`;
   }
 
+  const MAX_CONFLICT_DIFF_CHARS = 28000;
+
   function summarizeMerge(merge, workerName) {
     if (!merge) return "";
     const lines = [];
@@ -430,10 +513,18 @@ Son yanıtını şu başlıklarla, kısa tut:
     }
     if (merge.conflicts?.length) {
       lines.push("ÇAKIŞMALAR (senin birleştirmen gerekiyor):");
-      merge.conflicts.slice(0, 30).forEach((item) => lines.push(`- ${item.path} — ${item.reason === "source-changed" ? "ana proje bu sırada değişti" : `birden fazla çalışan değiştirdi: ${item.workers.map(workerName).join(", ")}`}`));
+      merge.conflicts.slice(0, 30).forEach((item) => lines.push(`- ${item.path} — ${item.reason === "source-changed" ? "ana proje bu sırada değişti" : item.reason === "unfinished-worker" ? `çalışan işini bitiremedi, uygulanmadı: ${item.workers.map(workerName).join(", ")}` : `birden fazla çalışan değiştirdi: ${item.workers.map(workerName).join(", ")}`}`));
+      if (merge.conflicts.length > 30) lines.push(`- … ${merge.conflicts.length - 30} çakışma daha`);
+      if (merge.conflictRoot) lines.push("", `Her çalışanın tam sürümü projede şu klasörde: ${merge.conflictRoot}/<çalışan kimliği>/<dosya yolu>. Birleştirirken bu dosyaları oku; klasörü değiştirme, TaxCLI iş bitince temizler.`);
       if (merge.conflictDiffs?.length) {
         lines.push("", "Çakışan dosyalarda çalışanların ana projeye göre farkları:");
-        merge.conflictDiffs.forEach((item) => lines.push(`### ${item.path} — ${workerName(item.workerId)}`, "```diff", String(item.diff || "").trimEnd(), "```"));
+        let room = MAX_CONFLICT_DIFF_CHARS;
+        for (const item of merge.conflictDiffs) {
+          const diff = String(item.diff || "").trimEnd();
+          if (diff.length > room) { lines.push("(Kalan farklar yer kazanmak için eklenmedi; tam sürümlere bak.)"); break; }
+          room -= diff.length;
+          lines.push(`### ${item.path} — ${workerName(item.workerId)}`, "```diff", diff, "```");
+        }
       }
     }
     if (!lines.length) lines.push("Çalışanlar dosya değişikliği bırakmadı.");
@@ -476,7 +567,7 @@ ${resultText}
 
 Görevin:
 1. ${applyMode ? "Uygulanmış değişiklikleri ana projede incele; birbirleriyle uyumlu olduklarını doğrula (importlar, API sözleşmeleri, isimler)." : "Raporları değerlendir ve gerekiyorsa ana projede uygulanması gereken işi tamamla."}
-2. Çakışma varsa yukarıdaki farkları kullanarak ilgili dosyaları ana projede elle birleştir. İzole klasörlere erişmeye çalışma; ihtiyacın olan farklar burada.
+2. Çakışma varsa yukarıdaki farkları ve verilen tam sürümleri kullanarak ilgili dosyaları ana projede elle birleştir. Projenin dışındaki izole klasörlere erişmeye çalışma.
 3. Eksik kalan entegrasyon işini tamamla; çalışanların bitmiş işini baştan yazma.
 4. Ana projede ilgili test/derleme kontrollerini çalıştır ve sorunları düzelt.
 5. Son yanıtta: birleşik sonuç, hangi çalışandan ne kullanıldığı, doğrulama sonuçları ve kalan riskler.

@@ -8,6 +8,11 @@
     remote: Object.freeze({ url, ...extra }),
     server: { command: "npx", args: ["-y", MCP_REMOTE, url, ...extraArgs] }
   });
+  // Public vendor servers that need no account, so there is nothing to sign in to.
+  const open = (id, name, publisher, url, description, permissions) => Object.freeze({
+    id, name, publisher, version: "resmî uzak sunucu", verified: true, description, risk: "low", permissions,
+    server: { command: "npx", args: ["-y", MCP_REMOTE, url] }
+  });
   const catalog = Object.freeze([
     remote("figma", "Figma", "Figma", "https://mcp.figma.com/mcp", "Tasarım dosyalarını, bileşenleri, değişkenleri ve Dev Mode bağlamını ajanlara verir.", ["Figma hesabı (OAuth)", "Tasarım dosyalarını okuma"]),
     remote("notion", "Notion", "Notion", "https://mcp.notion.com/mcp", "Erişebildiğin Notion sayfalarını ve veritabanlarını arar, okur ve günceller.", ["Notion çalışma alanı (OAuth)", "Sayfa okuma ve yazma"]),
@@ -15,10 +20,26 @@
     remote("supabase", "Supabase", "Supabase", "https://mcp.supabase.com/mcp", "Projeleri, tabloları, migration ve logları yönetir; SQL çalıştırabilir.", ["Supabase hesabı (OAuth)", "Veritabanı okuma ve yazma"], "high"),
     remote("vercel", "Vercel", "Vercel", "https://mcp.vercel.com", "Projeleri, dağıtımları ve build loglarını inceler; dokümantasyonda arama yapar.", ["Vercel hesabı (OAuth)", "Proje ve dağıtım bilgisi"]),
     remote("linear", "Linear", "Linear", "https://mcp.linear.app/mcp", "Issue, proje ve döngüleri arar; issue oluşturur ve günceller.", ["Linear çalışma alanı (OAuth)", "Issue okuma ve yazma"]),
+    remote("atlassian", "Jira ve Confluence", "Atlassian", "https://mcp.atlassian.com/v2/mcp", "Jira işlerini ve Confluence sayfalarını arar, oluşturur ve günceller.", ["Atlassian hesabı (OAuth)", "İş ve sayfa okuma ve yazma"]),
+    remote("todoist", "Todoist", "Doist", "https://ai.todoist.net/mcp", "Görevleri ve projeleri listeler, ekler ve tamamlar.", ["Todoist hesabı (OAuth)", "Görev okuma ve yazma"]),
     remote("sentry", "Sentry", "Sentry", "https://mcp.sentry.dev/mcp", "Hataları, olayları ve performans sorunlarını inceler; kök nedeni bulmaya yardım eder.", ["Sentry organizasyonu (OAuth)", "Hata ve olay verisi okuma"]),
     remote("neon", "Neon", "Neon", "https://mcp.neon.tech/mcp", "Postgres projelerini, dalları ve şemaları yönetir; SQL çalıştırabilir.", ["Neon hesabı (OAuth)", "Veritabanı okuma ve yazma"], "high"),
     remote("huggingface", "Hugging Face", "Hugging Face", "https://huggingface.co/mcp", "Modelleri, veri kümelerini, Space’leri ve makaleleri arar.", ["Hugging Face hesabı (OAuth)", "Hub içeriğini okuma"], "low"),
     remote("stripe", "Stripe", "Stripe", "https://mcp.stripe.com", "Müşteri, ödeme ve abonelik verilerini sorgular; Stripe dokümantasyonunda arar.", ["Stripe hesabı (OAuth)", "Ödeme verisi okuma ve yazma"], "high"),
+    open("context7", "Context7", "Upstash", "https://mcp.context7.com/mcp", "Kütüphanelerin güncel belgelerini ve kod örneklerini getirir.", ["Ağ erişimi", "Sorgun Context7’ye gönderilir"]),
+    open("microsoft-learn", "Microsoft Learn", "Microsoft", "https://learn.microsoft.com/api/mcp", "Resmî Microsoft belgelerinde arama yapar.", ["Ağ erişimi", "Sorgun Microsoft’a gönderilir"]),
+    open("deepwiki", "DeepWiki", "Cognition", "https://mcp.deepwiki.com/mcp", "Herkese açık GitHub depolarının belgelerini okur ve soru yanıtlar.", ["Ağ erişimi", "Sorgun DeepWiki’ye gönderilir"]),
+    Object.freeze({
+      id: "chrome-devtools",
+      name: "Chrome DevTools",
+      publisher: "Google",
+      version: "1.17.0",
+      verified: true,
+      description: "Kendi profiline dokunmadan, geçici bir Chrome’da sayfa hatalarını, ağı ve performansı inceler.",
+      risk: "high",
+      permissions: ["Ağ erişimi", "Tarayıcı kontrolü"],
+      server: { command: "npx", args: ["-y", "chrome-devtools-mcp@1.17.0", "--isolated", "--no-usage-statistics"] }
+    }),
     Object.freeze({
       id: "memory",
       name: "MCP Memory",

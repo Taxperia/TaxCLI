@@ -202,3 +202,24 @@ test("knowledge import extracts PDF text through the packaged PDF.js dependency"
   assert.equal(result.length, 1);
   assert.match(await service.knowledgeContext(project), /TaxCLI PDF context/);
 });
+
+test("web pages get a read-only agent, computer control needs the message's own switch, and Stop beats a slow start", async (t) => {
+  const { project, service } = await setup(t);
+  const adapter = await agentStartHarness(service);
+  const base = { projectPath: project, engineId: "codex", approvalMode: "auto_edit", agentId: "coder", prompt: "Not al", history: [], autoSnapshot: false };
+  await adapter.start({ ...base, runId: crypto.randomUUID(), browserSession: true, computerControl: true });
+  assert.equal(adapter.invocation().approvalMode, "plan");
+  await adapter.start({ ...base, runId: crypto.randomUUID() });
+  assert.equal(adapter.invocation().approvalMode, "auto_edit");
+  await adapter.start({ ...base, runId: crypto.randomUUID(), officePhase: "worker", computerControl: true });
+  assert.deepEqual(adapter.computerRuns, [], "never attached unless asked for");
+  const runId = crypto.randomUUID();
+  await adapter.start({ ...base, runId, computerControl: true });
+  assert.equal(adapter.computerRuns.length, 1);
+  assert.equal(adapter.computerRuns[0].runId, runId);
+  assert.equal(adapter.computerRuns[0].task, "Not al");
+  const stopped = crypto.randomUUID();
+  adapter.stop(stopped);
+  await assert.rejects(adapter.start({ ...base, runId: stopped }), /durduruldu/);
+  assert.equal(adapter.invocation().runId, runId);
+});

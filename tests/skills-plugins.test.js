@@ -52,7 +52,7 @@ test("a linked .taxcli folder is never written through", { skip: process.platfor
 
 test("official remote MCP plugins use a pinned bridge and expand the TaxCLI data folder", () => {
   const remote = marketplace.catalog.filter((item) => item.remote);
-  assert.deepEqual(remote.map((item) => item.id).sort(), ["figma", "huggingface", "linear", "neon", "notion", "sentry", "slack", "stripe", "supabase", "vercel"]);
+  assert.deepEqual(remote.map((item) => item.id).sort(), ["atlassian", "figma", "huggingface", "linear", "neon", "notion", "sentry", "slack", "stripe", "supabase", "todoist", "vercel"]);
   for (const item of remote) {
     assert.equal(new URL(item.remote.url).protocol, "https:");
     assert.equal(item.server.command, "npx");
@@ -71,7 +71,7 @@ test("official remote MCP plugins use a pinned bridge and expand the TaxCLI data
 test("main process wires open-in editors, remote plugin login and skill sync", async () => {
   const main = await fs.readFile(path.join(__dirname, "../electron/main.js"), "utf8");
   assert.match(main, /ipcMain\.handle\("project:open-in"/);
-  assert.match(main, /if \(invocation\.kind === "cmd-script" && \/\[%!\^"\]\/\.test\(projectPath\)\)/);
+  assert.match(main, /if \(invocation\.kind === "cmd-script" && \/\[%!\^"&\|<>\(\)\\r\\n\]\/\.test\(projectPath\)\)/);
   assert.match(main, /"mcp-remote-client"/);
   assert.match(main, /mcp-remote-v1/);
   assert.match(main, /const skillSet = sanitizeSkills\(payload\.skills\);/);

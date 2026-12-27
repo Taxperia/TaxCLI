@@ -102,3 +102,38 @@ test("agent start keeps office prompts free of the planner persona and moves lon
   assert.match(app, /officePhase: phase,/);
   assert.match(app, /mergeOfficeResults\(\{\n\s+batchId: job\.batchId,\n\s+apply: approvalMode !== "plan"/);
 });
+
+test("files TaxCLI cannot read, unfinished work and renames never destroy project files", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "taxcli-office-safe-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const source = path.join(root, "source"), good = path.join(root, "good"), broken = path.join(root, "broken");
+  await tree(source, { "big.bin": "small", "lib/a.js": "a", "half.js": "old" });
+  const baseline = await merge.hashTree(source);
+  for (const dir of [good, broken]) await fs.cp(source, dir, { recursive: true });
+  await fs.writeFile(path.join(good, "big.bin"), Buffer.alloc(26 * 1024 * 1024));
+  await fs.rm(path.join(good, "lib"), { recursive: true });
+  await fs.writeFile(path.join(good, "lib"), "now a file");
+  await fs.writeFile(path.join(broken, "half.js"), "half finished");
+  const afterGood = await merge.hashTree(good);
+  assert.equal(afterGood.skipped.get("big.bin"), "large-file");
+  const workers = [
+    { workerId: "good", changes: merge.diffTrees(baseline, afterGood) },
+    { workerId: "broken", unfinished: true, changes: merge.diffTrees(baseline, await merge.hashTree(broken)) }
+  ];
+  const workspaces = new Map([["good", good], ["broken", broken]]);
+  const plan = merge.planMerge({ baseline, current: baseline, workers });
+  assert.deepEqual(plan.conflicts, [{ path: "half.js", workers: ["broken"], reason: "unfinished-worker" }]);
+  const result = await merge.applyMerge({ source, workspaces, plan });
+  assert.deepEqual(result.failed, []);
+  assert.equal(await fs.readFile(path.join(source, "big.bin"), "utf8"), "small", "an oversized file is not a deletion");
+  assert.equal(await fs.readFile(path.join(source, "lib"), "utf8"), "now a file");
+  assert.equal(await fs.readFile(path.join(source, "half.js"), "utf8"), "old");
+  assert.equal(await merge.copyConflicts({ source, workspaces, conflicts: plan.conflicts, relativeRoot: ".taxcli/office-conflicts/x" }), 1);
+  assert.equal(await fs.readFile(path.join(source, ".taxcli/office-conflicts/x/broken/half.js"), "utf8"), "half finished");
+});
+
+test("a hunk larger than the budget is shortened instead of dropped", () => {
+  const diff = merge.renderUnified("a.css", "", "body { color: red }\n".repeat(400), 1000);
+  assert.match(diff, /\+body \{ color: red \}/);
+  assert.ok(diff.length < 1200);
+});

@@ -174,6 +174,16 @@ Inside **AI Office → ChatGPT accounts**, choose **Continue with ChatGPT** for 
 
 ChatGPT access, refresh, and retained identity tokens are encrypted with Electron `safeStorage` (Windows DPAPI) and are never exposed to the renderer, logs, project folders, or child processes other than the selected employee's short-lived access token. Removing an account attempts to revoke its renewable OpenAI session before deleting the local encrypted record.
 
+## Voice
+
+The microphone button records a voice message and puts the text in the message box. The headset button starts a live conversation with the selected engine and model. Connect a speech recognition service first in **Settings → Ses**: Google Gemini, Groq or OpenAI, with your own API key. Audio goes only to that service and TaxCLI does not store it. Answers are read by voices installed on Windows. If your language has none, add one in Windows Settings → Time & language → Speech.
+
+## Computer control
+
+Turn it on in **Settings → Bilgisayar kontrolü**, then add **Bilgisayarımı kullan** from the + menu of a chat. Codex, Claude Code and OpenCode support it. By default each action opens an approval card, and **Ctrl+Alt+Esc** stops everything, including the agent.
+
+TaxCLI recognizes private and dangerous windows by program name, window title, button name and address. That is a safety net, not a guarantee: an unlisted app is protected only by your approval, so read each card. The agent CLI's own shell and file tools follow the approval mode you selected, not these rules.
+
 ## Project memory
 
 The memory generator creates `.aihub/` as a shared source of project context and adds provider-specific instruction files only when they do not already exist. Generated files should still be reviewed before committing them.
@@ -203,6 +213,7 @@ Conversation branches work in persistent independent copies. Import transfers co
 - TaxCLI can execute commands and modify files through installed agent CLIs.
 - Provider API keys, custom vault values, and multi-account ChatGPT tokens use Windows-backed `safeStorage` encryption; legacy plaintext provider keys are migrated on first read.
 - Agent and terminal access requires explicit workspace trust. Snapshot and parallel-copy code excludes credentials, links, dependency/build folders, and oversized files.
+- Browser mode gives the CLI read-only access, because page text is untrusted.
 - The embedded browser denies OS permissions, downloads, popups, and non-HTTP navigation. Canva and Drive request confirmation before leaving their approved domain sets.
 - Security-sensitive output is redacted, high-risk terminal commands are blocked, browser content is treated as untrusted, and audit events are hash-chained.
 - Conversation history and project paths are stored locally.

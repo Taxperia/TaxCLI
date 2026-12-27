@@ -245,7 +245,7 @@ class SnapshotManager {
 
 function runGit(cwd, args, timeoutMs = 30000) {
   return new Promise((resolve, reject) => {
-    const child = spawn("git", args, { cwd, shell: false, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
+    const child = spawn("git", ["-c", "core.fsmonitor=false", ...args], { cwd, shell: false, windowsHide: true, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => {

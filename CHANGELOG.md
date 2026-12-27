@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Voice messages: record with the microphone button (Ctrl+M) and TaxCLI turns the speech into prompt text. Speech recognition uses your own Gemini, Groq or OpenAI key (Settings → Ses).
+- Live conversation with any engine and model: TaxCLI listens, sends what you said, reads the answer with a voice installed on Windows and listens again. Actions can never be approved by voice.
+- "Bilgisayarımı kullan" in the + menu. Computer control is now attached only to chats where you add it, never to phone, queue, Office or comparison runs.
+- Six AI Office roles: test engineer, DevOps and release, database, technical writer, localization and performance.
+- Plugins: Jira and Confluence, Todoist, Context7, Microsoft Learn, DeepWiki and Chrome DevTools.
+
+### Changed
+
+- The computer-control approval card shows the full text or address, the window and control that will receive the action, your task and a warning for risky steps.
+- Browser mode runs the CLI read-only. It can no longer edit project files in the same run.
+- Turning off per-action approval lasts until TaxCLI closes.
+
+### Fixed
+
+- The computer-control approval card did not respond to its buttons, so every action was denied.
+- Changing one computer-control setting switched the whole feature off.
+- AI Office: failed workers' half-finished files were applied; oversized files, case-only renames and folders replaced by a file could delete project files; large conflicts were not shown to the manager; Stop could miss an agent that was still starting; sending a message in another chat stopped the Office; a failed final step was reported as success; assigned ChatGPT accounts were not found after a restart. Worker copies are now removed after a successful run.
+- "Delete all local data" left conversations, the development center's records and paired phones behind.
+- Turning MCP off now removes TaxCLI's servers from the CLI config files.
+
+### Security
+
+- Computer control enforces its limits in code: deleting files, terminals, the Start menu, password, banking and payment windows, betting and adult sites are blocked even with approval. Messaging and email apps are blocked unless you allow them, and then every step asks. Private windows are blacked out in screenshots. Access ends with the run, and the emergency stop also stops the agent.
+- Web page text can no longer reach an agent with file or shell access, and the browser click approval shows the element that will really be clicked.
+- A program planted in a project folder (such as git.exe) no longer runs instead of the installed one; Git Center needs a trusted project and ignores a repository's `core.fsmonitor` command.
+- The main window gets only microphone, notification and copy permissions.
+- Folder names with command characters are rejected when opening an editor.
+
 ## [0.1.6] - 2026-12-10
 
 ### Added

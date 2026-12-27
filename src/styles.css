@@ -377,6 +377,12 @@ body.theme-light .engine-logo.mono-light { filter:invert(1); }
 [data-office-role="researcher"] { --office-color:#f2c879; }
 [data-office-role="security"] { --office-color:#82b8ff; }
 [data-office-role="reviewer"] { --office-color:#d1a4ff; }
+[data-office-role="tester"] { --office-color:#8fe3c0; }
+[data-office-role="devops"] { --office-color:#ffb27a; }
+[data-office-role="database"] { --office-color:#6fc7e8; }
+[data-office-role="writer"] { --office-color:#e3d27a; }
+[data-office-role="localization"] { --office-color:#b7a6ff; }
+[data-office-role="performance"] { --office-color:#ff9d9d; }
 .office-avatar img { width:100%; height:100%; object-fit:cover; }
 .office-worker-meta { min-width:0; flex:1; }
 .office-worker-meta strong,.office-worker-meta small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1881,3 +1887,18 @@ body.theme-light .project-context-menu { box-shadow:0 18px 48px rgba(30,40,50,.1
 .skill-editor-actions .primary-button { width:auto; min-width:110px; margin:0; }
 .danger-ghost { color:var(--danger) !important; border-color:color-mix(in srgb,var(--danger) 40%,var(--line)) !important; }
 .danger-ghost[hidden] { display:none; }
+
+/* Voice input */
+.voice-button { width:33px; height:33px; flex:0 0 auto; border:0; border-radius:10px; background:transparent; color:var(--muted); font-size:14px; cursor:pointer; }
+.voice-button:hover { color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,transparent); }
+.voice-button.active { color:var(--accent); background:color-mix(in srgb,var(--accent) 16%,transparent); }
+.voice-button:focus-visible,.voice-bar button:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.voice-bar { display:flex; align-items:center; gap:10px; width:100%; max-width:560px; margin:0 auto 10px; padding:7px 8px 7px 12px; border:1px solid color-mix(in srgb,var(--accent) 35%,transparent); border-radius:10px; background:color-mix(in srgb,var(--accent) 7%,transparent); font-size:12px; }
+.voice-bar[hidden],.voice-bar button[hidden] { display:none; }
+.voice-bar > i { color:var(--accent); }
+.voice-bar span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.voice-bar meter { width:90px; height:8px; }
+.voice-bar:not([data-state="recording"]):not([data-state="listening"]) meter { visibility:hidden; }
+.voice-bar button { width:28px; height:28px; border:0; border-radius:8px; background:transparent; color:inherit; cursor:pointer; }
+.voice-bar button:hover { background:color-mix(in srgb,currentColor 12%,transparent); }
+.voice-providers { margin-top:10px; }

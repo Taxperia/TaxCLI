@@ -18,3 +18,15 @@ test("MCP marketplace migrates servers alias without discarding other config", (
   assert.equal(result.mcpServers.custom.command, "custom");
   assert.equal(result.note, "keep");
 });
+
+test("every store plugin that uses MCP has a catalog entry and every package is pinned", () => {
+  const app = require("node:fs").readFileSync(require("node:path").join(__dirname, "../src/app.js"), "utf8");
+  const ids = [...app.matchAll(/\{ id:"([^"]+)"[^\n]*auth:"mcp-(remote|local)"/g)];
+  assert.ok(ids.length >= 18);
+  for (const [, id, kind] of ids) {
+    const item = marketplace.catalog.find((entry) => entry.id === id);
+    assert.ok(item, id);
+    assert.equal(Boolean(item.remote), kind === "remote", id);
+    assert.match(item.server.args.find((arg) => arg !== "-y"), /@\d+\.\d+\.\d+$/, id);
+  }
+});

@@ -20,6 +20,8 @@ async function hashTree(root) {
     if (!target) continue;
     hashes.set(relative, sha(await fs.readFile(target)));
   }
+  // Files TaxCLI refuses to read still exist; without this they would look deleted.
+  hashes.skipped = new Map(inventory.skipped.map((item) => [String(item.path).replaceAll("\\", "/"), item.reason]));
   return hashes;
 }
 
@@ -28,7 +30,7 @@ function diffTrees(baseline, after) {
   for (const relative of new Set([...baseline.keys(), ...after.keys()])) {
     const before = baseline.get(relative) ?? null;
     const now = after.get(relative) ?? null;
-    if (before === now) continue;
+    if (before === now || (now == null && after.skipped?.has(relative))) continue;
     changes.push({ path: relative, kind: before == null ? "added" : now == null ? "deleted" : "modified", afterHash: now });
   }
   return changes.sort((a, b) => a.path.localeCompare(b.path));
@@ -40,7 +42,7 @@ function planMerge({ baseline, current, workers }) {
     if (worker.readOnly) continue;
     for (const change of worker.changes) {
       if (!byPath.has(change.path)) byPath.set(change.path, []);
-      byPath.get(change.path).push({ workerId: worker.workerId, ...change });
+      byPath.get(change.path).push({ workerId: worker.workerId, unfinished: worker.unfinished === true, ...change });
     }
   }
   const apply = [];
@@ -48,7 +50,10 @@ function planMerge({ baseline, current, workers }) {
   for (const [relative, edits] of [...byPath.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     const sourceMoved = (current.get(relative) ?? null) !== (baseline.get(relative) ?? null);
     const outcomes = new Set(edits.map((edit) => edit.afterHash ?? "<deleted>"));
-    if (sourceMoved) {
+    if (edits.some((edit) => edit.unfinished)) {
+      // Half-finished work from a failed worker is never applied on its own.
+      conflicts.push({ path: relative, workers: edits.map((edit) => edit.workerId), reason: "unfinished-worker" });
+    } else if (sourceMoved) {
       conflicts.push({ path: relative, workers: edits.map((edit) => edit.workerId), reason: "source-changed" });
     } else if (outcomes.size > 1) {
       conflicts.push({ path: relative, workers: edits.map((edit) => edit.workerId), reason: "multiple-workers" });
@@ -60,14 +65,25 @@ function planMerge({ baseline, current, workers }) {
   return { apply, conflicts };
 }
 
+async function removeEmptyParents(root, target) {
+  for (let directory = path.dirname(target); directory !== root && directory.startsWith(`${root}${path.sep}`); directory = path.dirname(directory)) {
+    try { await fs.rmdir(directory); } catch { return; }
+  }
+}
+
 async function applyMerge({ source, workspaces, plan }) {
+  const root = path.resolve(source);
   const applied = [];
   const failed = [];
-  for (const item of plan.apply) {
+  // Deletions first: a case-only rename (foo.js → Foo.js) or a folder replaced by a
+  // file would otherwise remove what was just written on Windows.
+  const ordered = [...plan.apply].sort((a, b) => Number(b.kind === "deleted") - Number(a.kind === "deleted"));
+  for (const item of ordered) {
     try {
       const target = await safeFile(source, item.path);
       if (item.kind === "deleted") {
         await fs.rm(target, { force: true });
+        await removeEmptyParents(root, target);
       } else {
         const origin = await safeFile(workspaces.get(item.workerId), item.path);
         await fs.mkdir(path.dirname(target), { recursive: true });
@@ -99,6 +115,8 @@ function renderUnified(relative, before, after, budget) {
       + hunk.oldLines.map((line) => `-${line.endsWith("\n") ? line : `${line}\n`}`).join("")
       + hunk.newLines.map((line) => `+${line.endsWith("\n") ? line : `${line}\n`}`).join("");
     if (out.length + block.length > budget) {
+      out += block.slice(0, Math.max(0, budget - out.length));
+      out += "\n";
       out += `… (${hunks.length} değişiklik bloğunun kalanı kısaltıldı)\n`;
       break;
     }
@@ -107,10 +125,27 @@ function renderUnified(relative, before, after, budget) {
   return out;
 }
 
+/** Put every conflicting version inside the project, where the manager agent may read it. */
+async function copyConflicts({ source, workspaces, conflicts, relativeRoot }) {
+  let copied = 0;
+  for (const conflict of conflicts) {
+    for (const workerId of conflict.workers) {
+      try {
+        const origin = await safeFile(workspaces.get(workerId), conflict.path);
+        const target = path.join(source, ...relativeRoot.split("/"), workerId, ...conflict.path.split("/"));
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.copyFile(origin, target);
+        copied += 1;
+      } catch { /* the worker deleted this file */ }
+    }
+  }
+  return copied;
+}
+
 async function diffExcerpt({ source, workspace, relative, budget = 4000 }) {
   const before = await readText(source, relative);
   const after = await readText(workspace, relative);
   return renderUnified(relative, before, after, budget);
 }
 
-module.exports = { hashTree, diffTrees, planMerge, applyMerge, diffExcerpt, renderUnified };
+module.exports = { hashTree, diffTrees, planMerge, applyMerge, copyConflicts, diffExcerpt, renderUnified };

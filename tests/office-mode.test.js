@@ -155,3 +155,42 @@ test("office worker UI coalesces rapid toggles and throttles streamed markdown",
   assert.match(styles, /\.office-worker-card \{ contain:layout paint;/);
   assert.match(styles, /\.office-worker-toggle\.busy \{ pointer-events:none;/);
 });
+
+test("every role is complete: own fallback task, colour and translated name", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const css = fs.readFileSync(path.join(__dirname, "../src/styles.css"), "utf8");
+  const english = fs.readFileSync(path.join(__dirname, "../src/locales/en.js"), "utf8");
+  const roles = Object.keys(office.roles).filter((role) => role !== "manager");
+  const tasks = new Set();
+  for (let i = 0; i < roles.length; i += 7) {
+    const team = [{ id: "m", name: "M", role: "manager" }, ...roles.slice(i, i + 7).map((role) => ({ id: role, name: role, role }))];
+    for (const item of office.fallbackPlan("HEDEF", team).assignments) tasks.add(item.task);
+  }
+  assert.equal(tasks.size, roles.length);
+  for (const role of Object.keys(office.roles)) {
+    assert.ok(css.includes(`[data-office-role="${role}"]`), role);
+    assert.ok(english.includes(`"${office.roles[role].label}"`), `${role} has no translation`);
+    assert.equal(office.normalizeMember({ role }).role, role);
+  }
+  assert.equal(office.roleFromValue("QA"), "tester");
+  assert.equal(office.isReadOnlyRole("performance"), true);
+  assert.equal(office.isReadOnlyRole("tester"), false);
+});
+
+test("plans with a trailing comma, other letter case or split work are still understood", () => {
+  const team = [{ id: "m", name: "M", role: "manager" }, { id: "web", name: "Mert", role: "frontend" }];
+  const plan = office.parsePlan('Plan: {"summary":"s","assignments":[{"workerId":"WEB","task":"one"},{"workerId":"web","task":"two"},]}', "goal", team);
+  assert.equal(plan.fallback, undefined);
+  assert.equal(plan.assignments[0].task, "one\n\ntwo");
+});
+
+test("many conflicts keep the integration prompt under the run limit", () => {
+  const team = [{ id: "m", name: "M", role: "manager" }, { id: "a", name: "A", role: "frontend" }];
+  const conflicts = Array.from({ length: 40 }, (_, i) => ({ path: `f${i}.js`, workers: ["a"], reason: "unfinished-worker" }));
+  const prompt = office.buildSynthesisPrompt({
+    task: "t", manager: office.managerOf(team), plan: { summary: "", assignments: [] }, results: [{ worker: { ...team[1] }, answer: "x".repeat(50000) }],
+    merge: { conflicts, conflictRoot: ".taxcli/office-conflicts/x", conflictDiffs: Array.from({ length: 48 }, () => ({ path: "f.js", workerId: "a", diff: "y".repeat(3500) })) }
+  });
+  assert.ok(prompt.length < 60000, String(prompt.length));
+  assert.match(prompt, /office-conflicts\/x/);
+});
