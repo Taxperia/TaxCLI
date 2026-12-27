@@ -30,6 +30,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- OpenCode and NVIDIA models now really ask in "Her işlemde sor". Before, OpenCode edited files and ran commands in this mode without asking, and could run commands even in "Plan / yalnızca oku".
+- Before the first run in a project, TaxCLI lists the project's own files that can start programs through an agent CLI (hooks, MCP servers, plugins, `.npmrc`) and asks you to review them. It asks again when they change.
 - Computer control enforces its limits in code: deleting files, terminals, the Start menu, password, banking and payment windows, betting and adult sites are blocked even with approval. Messaging and email apps are blocked unless you allow them, and then every step asks. Private windows are blacked out in screenshots. Access ends with the run, and the emergency stop also stops the agent.
 - Web page text can no longer reach an agent with file or shell access, and the browser click approval shows the element that will really be clicked.
 - A program planted in a project folder (such as git.exe) no longer runs instead of the installed one; Git Center needs a trusted project and ignores a repository's `core.fsmonitor` command.

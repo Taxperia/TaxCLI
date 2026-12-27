@@ -6095,7 +6095,7 @@ async function toggleWorkspaceTrust() {
 async function ensureWorkspaceTrusted(projectPath) {
   if (!projectPath) return false;
   const state = await window.agentHub.getWorkspaceTrust(projectPath);
-  if (state.trusted) return true;
+  if (state.trusted) return reviewProjectConfig(projectPath, state.config);
   const accepted = await askUserConfirmation({
     title: "Bu çalışma alanına güvenilsin mi?",
     message: "Ajanın ve terminalin bu proje klasöründe çalışabilmesi için bir kez güven vermen gerekiyor.",
@@ -6107,6 +6107,24 @@ async function ensureWorkspaceTrusted(projectPath) {
   });
   if (!accepted) return false;
   await window.agentHub.trustWorkspace(projectPath);
+  return reviewProjectConfig(projectPath, state.config);
+}
+
+/** Show project files that can start programs through an agent CLI; asked again only when they change. */
+async function reviewProjectConfig(projectPath, config) {
+  if (!config?.pending?.length) return true;
+  const files = config.pending.slice(0, 8).map((item) => `${item.path} (${item.reason})`).join(", ");
+  const accepted = await askUserConfirmation({
+    title: "Bu proje kendiliğinden komut çalıştırabilir",
+    message: `${files}${config.pending.length > 8 ? ` +${config.pending.length - 8}` : ""}`,
+    note: "Bu dosyalar ajan başlar başlamaz program çalıştırabilir. Projeyi internetten indirdiysen önce dosyaları incele.",
+    confirmLabel: "İnceledim, izin ver",
+    tone: "danger",
+    eyebrow: "PROJE AYARLARI",
+    icon: "fa-solid fa-triangle-exclamation"
+  });
+  if (!accepted) return false;
+  await window.agentHub.acceptProjectConfig({ projectPath, fingerprint: config.fingerprint });
   return true;
 }
 

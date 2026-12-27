@@ -212,6 +212,8 @@ Conversation branches work in persistent independent copies. Import transfers co
 
 - TaxCLI can execute commands and modify files through installed agent CLIs.
 - Provider API keys, custom vault values, and multi-account ChatGPT tokens use Windows-backed `safeStorage` encryption; legacy plaintext provider keys are migrated on first read.
+- Project files that can start programs through an agent CLI (hooks, MCP servers, plugins, `.npmrc`) must be reviewed once, and again after they change.
+- In "Her işlemde sor", OpenCode and NVIDIA runs use the Agent Client Protocol, so each edit and command waits for your approval.
 - Agent and terminal access requires explicit workspace trust. Snapshot and parallel-copy code excludes credentials, links, dependency/build folders, and oversized files.
 - Browser mode gives the CLI read-only access, because page text is untrusted.
 - The embedded browser denies OS permissions, downloads, popups, and non-HTTP navigation. Canva and Drive request confirmation before leaving their approved domain sets.

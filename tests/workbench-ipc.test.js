@@ -223,3 +223,10 @@ test("web pages get a read-only agent, computer control needs the message's own 
   await assert.rejects(adapter.start({ ...base, runId: stopped }), /durduruldu/);
   assert.equal(adapter.invocation().runId, runId);
 });
+
+test("a project whose settings can run commands does not start until they were reviewed", async (t) => {
+  const { project, service } = await setup(t);
+  const adapter = await agentStartHarness(service, null, { projectConfig: async (root, reviewedFor) => { assert.equal(reviewedFor, project); return { pending: [{ path: ".claude/settings.json", reason: "hooks" }] }; } });
+  await assert.rejects(adapter.start({ projectPath: project, engineId: "codex", prompt: "Task", history: [], autoSnapshot: false }), /\.claude\/settings\.json/);
+  assert.equal(adapter.invocation(), undefined);
+});

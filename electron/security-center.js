@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { scanProjectConfig, fingerprintOf } = require("./project-config");
 
 const SECRET_PATTERNS = [
   /\b(?:sk|nvapi|ghp|github_pat|AIza|xox[baprs])[-_a-zA-Z0-9]{12,}\b/g,
@@ -144,10 +145,37 @@ class SecurityCenter {
     if (!projectPath || !stats?.isDirectory() || stats.isSymbolicLink()) throw new Error("Güvenilecek proje klasörü geçersiz.");
     const data = await this.readJson(this.trustPath, { workspaces: {} });
     data.workspaces ||= {};
-    data.workspaces[projectKey(root)] = { path: root, trustedAt: new Date().toISOString() };
+    const reviewed = data.workspaces[projectKey(root)]?.reviewedConfig;
+    data.workspaces[projectKey(root)] = { path: root, trustedAt: new Date().toISOString(), ...(reviewed ? { reviewedConfig: reviewed } : {}) };
     await this.writeJson(this.trustPath, data);
     await this.audit("workspace.trust", { projectPath: root });
     return this.workspaceStatus(root);
+  }
+
+  /**
+   * Project files that can run something through an agent CLI and that the user has
+   * not seen yet. Isolated copies are checked against the project they came from.
+   */
+  async projectConfig(projectPath, reviewedFor = projectPath) {
+    const items = await scanProjectConfig(String(projectPath || ""));
+    const reviewed = new Set((await this.workspaceStatus(reviewedFor)).record?.reviewedConfig || []);
+    const pending = items.filter((item) => !reviewed.has(item.hash));
+    return { pending: pending.map(({ path: file, reason }) => ({ path: file, reason })), fingerprint: fingerprintOf(pending) };
+  }
+
+  /** Accept exactly the files the user was shown; a file changed meanwhile needs a new look. */
+  async acceptProjectConfig(projectPath, fingerprint) {
+    const root = path.resolve(String(projectPath || ""));
+    const { trusted, record } = await this.workspaceStatus(root);
+    if (!trusted) throw new Error("Bu çalışma alanına önce güven vermelisiniz.");
+    const items = await scanProjectConfig(root);
+    const reviewed = new Set(record.reviewedConfig || []);
+    if (fingerprintOf(items.filter((item) => !reviewed.has(item.hash))) !== fingerprint) throw new Error("Proje dosyaları bu sırada değişti. Listeyi yeniden incele.");
+    const data = await this.readJson(this.trustPath, { workspaces: {} });
+    data.workspaces[projectKey(root)] = { ...record, reviewedConfig: items.map((item) => item.hash) };
+    await this.writeJson(this.trustPath, data);
+    await this.audit("workspace.config-accepted", { projectPath: root, files: items.map((item) => item.path) });
+    return true;
   }
 
   async revokeWorkspace(projectPath) {

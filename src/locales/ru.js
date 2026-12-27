@@ -717,5 +717,10 @@
  "Kütüphanelerin güncel belgelerini ajana ver; hesap gerekmez.": "Актуальная документация библиотек для агента; аккаунт не нужен.",
  "Azure, .NET ve Windows için resmî belgeleri ara; hesap gerekmez.": "Поиск по официальной документации Azure, .NET и Windows; аккаунт не нужен.",
  "Herkese açık GitHub depoları hakkında soru sor; hesap gerekmez.": "Вопросы о публичных репозиториях GitHub; аккаунт не нужен.",
- "Sayfa hatalarını, ağ isteklerini ve performansı ayrı bir Chrome’da incele.": "Проверка ошибок, сетевых запросов и производительности в отдельном Chrome."
+ "Sayfa hatalarını, ağ isteklerini ve performansı ayrı bir Chrome’da incele.": "Проверка ошибок, сетевых запросов и производительности в отдельном Chrome.",
+ "Bu proje kendiliğinden komut çalıştırabilir": "Этот проект может сам выполнять команды",
+ "Bu dosyalar ajan başlar başlamaz program çalıştırabilir. Projeyi internetten indirdiysen önce dosyaları incele.": "Эти файлы могут запускать программы сразу при старте агента. Если проект скачан, сначала проверьте их.",
+ "İnceledim, izin ver": "Проверено, разрешить",
+ "PROJE AYARLARI": "НАСТРОЙКИ ПРОЕКТА",
+ "Araç kullanımı için onay": "Разрешение на использование инструмента"
 };

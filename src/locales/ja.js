@@ -717,5 +717,10 @@
  "Kütüphanelerin güncel belgelerini ajana ver; hesap gerekmez.": "ライブラリの最新ドキュメントを提供します。アカウント不要。",
  "Azure, .NET ve Windows için resmî belgeleri ara; hesap gerekmez.": "Azure、.NET、Windows の公式ドキュメントを検索します。アカウント不要。",
  "Herkese açık GitHub depoları hakkında soru sor; hesap gerekmez.": "公開 GitHub リポジトリについて質問できます。アカウント不要。",
- "Sayfa hatalarını, ağ isteklerini ve performansı ayrı bir Chrome’da incele.": "別の Chrome でページのエラー、通信、性能を調べます。"
+ "Sayfa hatalarını, ağ isteklerini ve performansı ayrı bir Chrome’da incele.": "別の Chrome でページのエラー、通信、性能を調べます。",
+ "Bu proje kendiliğinden komut çalıştırabilir": "このプロジェクトは自動でコマンドを実行できます",
+ "Bu dosyalar ajan başlar başlamaz program çalıştırabilir. Projeyi internetten indirdiysen önce dosyaları incele.": "これらのファイルはエージェント開始と同時にプログラムを起動できます。ダウンロードしたプロジェクトなら先に確認してください。",
+ "İnceledim, izin ver": "確認済み、許可する",
+ "PROJE AYARLARI": "プロジェクト設定",
+ "Araç kullanımı için onay": "ツール使用の承認"
 };

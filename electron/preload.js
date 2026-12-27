@@ -89,6 +89,7 @@ contextBridge.exposeInMainWorld("agentHub", {
   getProjectMcpStatus: (projectPath) => ipcRenderer.invoke("mcp:project-status", projectPath),
   getSecuritySummary: (projectPath) => ipcRenderer.invoke("security:summary", projectPath),
   getWorkspaceTrust: (projectPath) => ipcRenderer.invoke("security:workspace-status", projectPath),
+  acceptProjectConfig: (payload) => ipcRenderer.invoke("security:accept-config", payload),
   trustWorkspace: (projectPath) => ipcRenderer.invoke("security:trust-workspace", projectPath),
   revokeWorkspaceTrust: (projectPath) => ipcRenderer.invoke("security:revoke-workspace", projectPath),
   listVaultSecrets: () => ipcRenderer.invoke("security:vault-list"),

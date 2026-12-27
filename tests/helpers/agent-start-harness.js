@@ -9,7 +9,7 @@ const { redactSensitive, securityPromptDirectives, detectPromptInjection } = req
 
 // Run the real IPC adapter, replacing only OS/provider boundaries. No installed
 // CLI, account or network connection is touched by these tests.
-async function agentStartHarness(workbench, mobileBridge = null) {
+async function agentStartHarness(workbench, mobileBridge = null, { projectConfig = async () => ({ pending: [] }) } = {}) {
   const source = await fs.readFile(path.join(__dirname, "..", "..", "electron", "main.js"), "utf8");
   const start = source.indexOf('ipcMain.handle("agent:start"');
   const end = source.indexOf('ipcMain.handle("agent:stop"', start);
@@ -18,8 +18,8 @@ async function agentStartHarness(workbench, mobileBridge = null) {
   const context = vm.createContext({
     fs, path, crypto, workbench, mobileBridge, resolveAgent, resolveAutoApproval, findSensitivePaths, redactSensitive, securityPromptDirectives, detectPromptInjection, setTimeout,
     ipcMain: { handle: (_channel, value) => { handler = value; } },
-    ENGINE_COMMANDS: { codex: { command: "codex" } }, activeRuns: new Map(), parallelBatches: new Map(),
-    createSecurityCenter: () => ({ workspaceStatus: async () => ({ trusted: true }), audit: async () => {} }),
+    ENGINE_COMMANDS: { codex: { command: "codex" } }, activeRuns: new Map(), parallelBatches: new Map(), officeBatches: new Map(),
+    createSecurityCenter: () => ({ workspaceStatus: async () => ({ trusted: true }), projectConfig, audit: async () => {} }),
     createSnapshotManager: () => workbench.snapshots,
     resolveEngineInvocation: async () => ({ command: "fixture-codex", prefix: [] }),
     resolveCodexModel: (value) => value,

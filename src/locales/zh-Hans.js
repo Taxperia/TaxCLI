@@ -717,5 +717,10 @@
  "Kütüphanelerin güncel belgelerini ajana ver; hesap gerekmez.": "为代理提供最新的库文档；无需账户。",
  "Azure, .NET ve Windows için resmî belgeleri ara; hesap gerekmez.": "搜索 Azure、.NET 和 Windows 官方文档；无需账户。",
  "Herkese açık GitHub depoları hakkında soru sor; hesap gerekmez.": "就公开的 GitHub 仓库提问；无需账户。",
- "Sayfa hatalarını, ağ isteklerini ve performansı ayrı bir Chrome’da incele.": "在独立的 Chrome 中检查页面错误、网络请求和性能。"
+ "Sayfa hatalarını, ağ isteklerini ve performansı ayrı bir Chrome’da incele.": "在独立的 Chrome 中检查页面错误、网络请求和性能。",
+ "Bu proje kendiliğinden komut çalıştırabilir": "此项目可以自行运行命令",
+ "Bu dosyalar ajan başlar başlamaz program çalıştırabilir. Projeyi internetten indirdiysen önce dosyaları incele.": "代理一启动，这些文件就可能运行程序。如果项目是下载的，请先检查这些文件。",
+ "İnceledim, izin ver": "已检查，允许",
+ "PROJE AYARLARI": "项目设置",
+ "Araç kullanımı için onay": "批准使用工具"
 };

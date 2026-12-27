@@ -107,6 +107,7 @@ const officeBatches = new Map();
 const officeMerge = require("./office-merge");
 const { EngineRuntime } = require("./engine-runtime");
 const { ComputerControlBroker } = require("./computer-control");
+const { startOpenCodeAcpRun, openCodeRunConfig } = require("./opencode-acp");
 const { VOICE_PROVIDERS, transcribe, resolveVoiceProvider } = require("./voice");
 // Keys stored encrypted by TaxCLI. "openai" and "groq" are used only for speech recognition.
 const STORED_KEY_IDS = ["nvidia", "gemini", "cloudflare", ...VOICE_PROVIDERS.filter((item) => item.id !== "gemini").map((item) => item.id)];
@@ -2736,7 +2737,11 @@ ipcMain.handle("mcp:apply-project", async (_event, payload) => {
 ipcMain.handle("mcp:project-status", async (_event, projectPath) => createMcpIntegrationManager().status(String(projectPath || "")));
 
 ipcMain.handle("security:summary", async (_event, projectPath) => createSecurityCenter().summary(String(projectPath || "")));
-ipcMain.handle("security:workspace-status", async (_event, projectPath) => createSecurityCenter().workspaceStatus(String(projectPath || "")));
+ipcMain.handle("security:workspace-status", async (_event, projectPath) => {
+  const status = await createSecurityCenter().workspaceStatus(String(projectPath || ""));
+  return { ...status, config: await createSecurityCenter().projectConfig(String(projectPath || "")) };
+});
+ipcMain.handle("security:accept-config", async (_event, payload) => createSecurityCenter().acceptProjectConfig(String(payload?.projectPath || ""), String(payload?.fingerprint || "")));
 ipcMain.handle("security:trust-workspace", async (_event, projectPath) => createSecurityCenter().trustWorkspace(String(projectPath || "")));
 ipcMain.handle("security:revoke-workspace", async (_event, projectPath) => createSecurityCenter().revokeWorkspace(String(projectPath || "")));
 ipcMain.handle("security:vault-list", async () => createSecurityCenter().vaultList());
@@ -3258,6 +3263,11 @@ ipcMain.handle("agent:start", async (event, payload) => {
   if (!stats?.isDirectory()) throw new Error("Proje klasörü bulunamadı.");
   const workspaceTrust = await createSecurityCenter().workspaceStatus(projectPath);
   if (!workspaceTrust.trusted) throw new Error("Bu çalışma alanı güvenilir değil. Güvenlik Merkezi’nden projeye erişim verin.");
+  const officeSource = [...officeBatches.values()].find((batch) => [...batch.workspaces.values()].includes(projectPath))?.source;
+  const projectConfig = await createSecurityCenter().projectConfig(projectPath, officeSource || recordProjectPath);
+  if (projectConfig.pending.length) {
+    throw new Error(`Bu projede kendiliğinden komut çalıştırabilen dosyalar var: ${projectConfig.pending.slice(0, 6).map((item) => item.path).join(", ")}. Masaüstünde bu projeye bir mesaj gönderip listeyi onayla.`);
+  }
   const allowShell = payload.allowShell !== false;
   if (!allowShell) {
     throw new Error("Shell kapalıyken bu CLI koşusu güvenli biçimde başlatılamaz. Sağlayıcılar shell aracını ortak ve doğrulanabilir bir izinle kapatmadığı için TaxCLI fail-closed davranır.");
@@ -3422,7 +3432,8 @@ ipcMain.handle("agent:start", async (event, payload) => {
   // Windows caps a command line at 32,767 characters (8,191 through cmd.exe shims).
   // Long prompts travel as a brief file in the workspace instead of being cut or mangled.
   let promptBriefPath = "";
-  const promptTransportLimit = engineId === "codex" ? Infinity : invocation.kind === "cmd-script" ? 6000 : 24000;
+  const useOpenCodeAcp = ["opencode", "nvidia"].includes(engineId) && approvalMode === "ask";
+  const promptTransportLimit = engineId === "codex" || useOpenCodeAcp ? Infinity : invocation.kind === "cmd-script" ? 6000 : 24000;
   if (effectivePrompt.length > promptTransportLimit) {
     promptBriefPath = await writePromptBrief(projectPath, effectivePrompt);
     const relativeBrief = path.relative(projectPath, promptBriefPath).replaceAll("\\", "/");
@@ -3607,6 +3618,12 @@ ipcMain.handle("agent:start", async (event, payload) => {
       permission: { ...(inline.permission || {}), [`${computerServer.name}_*`]: "allow" }
     });
   }
+  if (["opencode", "nvidia"].includes(engineId)) {
+    let inline = {};
+    try { inline = JSON.parse(String(runEnv.OPENCODE_CONFIG_CONTENT || "{}")); } catch { inline = {}; }
+    // Browser mode and the judge only answer from the text they are given.
+    runEnv.OPENCODE_CONFIG_CONTENT = JSON.stringify(openCodeRunConfig(inline, approvalMode, { noTools: browserSession }));
+  }
   if (engineId === "cursor" && invocation.resolvedCommand === "cursor") {
     throw new Error("Cursor Agent CLI gerekli. https://cursor.com/install adresinden Agent CLI kurup Yeniden tara.");
   }
@@ -3665,6 +3682,31 @@ ipcMain.handle("agent:start", async (event, payload) => {
       emitAgentEvent(event.sender, runId, { type: "finished", code: 1 });
       throw error;
     }
+  }
+  if (useOpenCodeAcp) {
+    try {
+      assertNotCancelled(runId);
+      await startOpenCodeAcpRun({
+        invocation, engineId, projectPath, prompt: effectivePrompt, model: effectiveModel,
+        images: attachBinaryImages ? imagePaths : [], env: runEnv,
+        register: (controller) => activeRuns.set(runId, controller),
+        emit: (agentEvent) => {
+          const safeAgentEvent = JSON.parse(redactSensitive(JSON.stringify(agentEvent), runtimeSecrets));
+          if (safeAgentEvent.type === "finished") {
+            activeRuns.delete(runId);
+            createSecurityCenter().audit("agent.finished", { projectPath, runId, engineId, model: effectiveModel, code: safeAgentEvent.code }).catch(() => {});
+          }
+          emitAgentEvent(event.sender, runId, safeAgentEvent);
+        }
+      });
+    } catch (error) {
+      if (activeRuns.delete(runId)) emitAgentEvent(event.sender, runId, { type: "finished", code: 1 });
+      throw error;
+    }
+    return {
+      runId, agentId: agentResolution.resolvedId, agentName: agentProfile.name, routingPolicy, historyTurns: history.length,
+      snapshotId: automaticSnapshot?.id || "", reviewWarning: recordedRun.reviewWarning || "", visionNote: ""
+    };
   }
   assertNotCancelled(runId);
   const child = spawn(invocation.command, [...invocation.prefix, ...engineArgs], {
