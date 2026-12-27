@@ -79,6 +79,7 @@ test("broker enforces token, enable switch, capabilities, blocklist, approval an
   token = "n".repeat(64);
   broker.sessions.set(token, { runId: "run-2", task: "" });
   assert.equal((await ask("screenshot")).allow, true);
+  await broker.logQueue;
   const log = (await fs.readFile(path.join(dataRoot, "actions.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line));
   assert.ok(log.some((entry) => entry.tool === "kill-switch"));
   assert.ok(log.every((entry) => !("token" in entry)));
@@ -86,8 +87,8 @@ test("broker enforces token, enable switch, capabilities, blocklist, approval an
 
 async function openBroker(t, options = {}) {
   const dataRoot = await fs.mkdtemp(path.join(os.tmpdir(), "taxcli-computer-"));
-  t.after(() => fs.rm(dataRoot, { recursive: true, force: true }));
   const broker = new ComputerControlBroker({ dataRoot, scriptPath, ...options });
+  t.after(async () => { await broker.logQueue; await fs.rm(dataRoot, { recursive: true, force: true }); });
   await broker.update({ enabled: true, capabilities: { mouse: true, keyboard: true, clipboard: true, apps: true } });
   broker.sessions.set("token", { runId: "run", task: "Notu kaydet" });
   const ask = (tool, args = {}, extra = {}) => broker.authorize({ token: "token", tool, args, summary: tool, foreground: { process: "notepad", title: "Not" }, targets: [{ process: "notepad", title: "Not" }], ...extra });
@@ -144,14 +145,14 @@ test("revoking access while a card is open denies the action, and only one card 
 });
 
 test("the log never stores typed text and private windows are masked in screenshots", async (t) => {
-  const { dataRoot, ask } = await openBroker(t, { requestApproval: async () => true });
+  const { broker, dataRoot, ask } = await openBroker(t, { requestApproval: async () => true });
   await ask("type_text", { text: "çok özel metin" });
   const shot = await ask("screenshot", {}, { windows: [
     { hwnd: 1, process: "WhatsApp.Root", title: "WhatsApp" }, { hwnd: 2, process: "notepad", title: "Not" },
     { hwnd: 3, process: "chrome", title: "İnternet Bankacılığı - Google Chrome" }, { hwnd: 4, process: "KeePassXC", title: "db" }
   ] });
   assert.deepEqual(shot.mask, ["1", "3", "4"]);
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await broker.logQueue;
   assert.doesNotMatch(await fs.readFile(path.join(dataRoot, "actions.jsonl"), "utf8"), /özel metin/);
 });
 

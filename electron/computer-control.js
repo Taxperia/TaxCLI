@@ -93,6 +93,7 @@ class ComputerControlBroker {
     this.pipeName = "";
     this.sessions = new Map();
     this.approvalPending = null;
+    this.logQueue = Promise.resolve();
     this.recent = [];
     this.actionTimes = [];
     this.loaded = false;
@@ -292,8 +293,9 @@ class ComputerControlBroker {
     const item = { at: new Date(this.now()).toISOString(), ...entry };
     this.recent.unshift(item);
     this.recent = this.recent.slice(0, 40);
-    fs.mkdir(this.dataRoot, { recursive: true })
+    this.logQueue = this.logQueue
       .then(async () => {
+        await fs.mkdir(this.dataRoot, { recursive: true });
         const size = (await fs.stat(this.logPath()).catch(() => null))?.size || 0;
         if (size > MAX_LOG_BYTES) await fs.rename(this.logPath(), `${this.logPath()}.1`);
         await fs.appendFile(this.logPath(), `${JSON.stringify(item)}\n`);
